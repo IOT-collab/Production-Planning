@@ -361,4 +361,12 @@ Known operational limitation: opening `index.html` directly with a `file://` URL
 - **Frontend functionality / API / data model / workflow:** no application behavior changed during publication. The handover snapshot includes all changes already present in the source directory.
 - **Backend impact / breaking changes:** no new backend or API changes in this publication task.
 - **Checks:** `..\Panel-Shop-Planner-Python\.venv\Scripts\python.exe -m unittest discover -s tests_python -v` ran in the clone: 5 tests, 4 passed, 1 failed. `test_workflow` expects the design-revision transition to proceed without attaching a revised file; current backend validation rejects that request with `Missing required files`. The application rule was left unchanged. No separate build, browser check, migration, or deployment was run.
-- **Git status:** branch `backend-handover` committed and pushed to `origin`; source snapshot commit `26f4c95` (`Add Panel Shop Planner backend handover`). Branch tracks `origin/backend-handover`. A follow-up documentation-only commit records the completed push status.
+- **Git status:** branch `backend-handover` committed and pushed to `origin`; source snapshot commit `26f4c95` (`Add Panel Shop Planner backend handover`). A follow-up documentation-only commit records the completed push status.
+
+### 2026-12-25 — GitHub change workflow recorded
+
+- **Files modified:** `AGENTS.md`, `docs/FRONTEND_CONTEXT.md`.
+- **Purpose:** record the user's instruction to push future authorized project changes directly to `backend-handover`, document changes in `AGENTS.md`, and update frontend/API docs when relevant.
+- **Frontend functionality / API / data model / workflow:** documentation only; no runtime behavior or contracts changed.
+- **Checks:** fetched `origin/backend-handover` and confirmed it matched the local branch before editing. No application tests, build, browser check, migration, or deployment were run for this docs-only update.
+- **Commit:** this documentation update is included in the GitHub branch history.

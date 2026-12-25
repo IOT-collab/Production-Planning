@@ -44,4 +44,11 @@ This section records the documentation changes made for the initial frontend/bac
 - Excluded `.venv`, runtime `data` and `logs`, Python cache/bytecode, local `.env` files, and the source directory's `.git` metadata. No live database, uploads, secrets, or deployment settings were copied.
 - Updated the GitHub handover documentation to name the repository and branch and to record the actual check results. No application behavior, workflow rules, database data, or deployment configuration was changed for this handover.
 - **Checks run:** `..\Panel-Shop-Planner-Python\.venv\Scripts\python.exe -m unittest discover -s tests_python -v` from the clone. Five tests ran: four passed and `test_workflow` failed because its design-revision transition omits the revised file required by the current backend (`Missing required files`). This is recorded as a test fixture/workflow expectation mismatch; the backend requirement was not relaxed.
-- **Git state:** branch `backend-handover` was committed and pushed to `origin`; source snapshot commit `26f4c95` (`Add Panel Shop Planner backend handover`). The branch tracks `origin/backend-handover`.
+- **Git state:** branch `backend-handover` was committed and pushed to `origin`; source snapshot commit `26f4c95` (`Add Panel Shop Planner backend handover`).
+
+## GitHub workflow for future project changes
+
+- For each future project change authorized by the user, work from the `backend-handover` branch in `IOT-collab/Production-Planning` and push the completed change directly to that branch.
+- Before editing, check the remote branch for updates so work from another laptop is preserved. Do not publish these changes to `main` or deploy live unless the user explicitly requests it.
+- Update this file with a concise record of each change, including files touched, behavior or contract impact, checks and results, and commit reference when available. For frontend work, also append the required entry to `docs/FRONTEND_CONTEXT.md`; update `docs/API_CONTRACT.md` when API behavior changes.
+- After committing and pushing, report the branch, commit, changed files, and actual verification results. Do not claim a check passed if it failed or did not run.
