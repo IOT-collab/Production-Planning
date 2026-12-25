@@ -1,0 +1,47 @@
+# Project instructions for Codex
+
+## Read before working
+
+- Read `docs/FRONTEND_CONTEXT.md` and `docs/API_CONTRACT.md` before making frontend or integration changes. Read the relevant implementation files as well; the documentation describes the inspected baseline and is not a substitute for current source.
+- Treat `index.html` as the runtime frontend source and `panel_backend/` as the Python/FastAPI backend. `source-reference/` contains reference copies; it is not what the server serves.
+- The frontend and backend may be developed on separate branches by different developers. Keep contracts explicit and changes reviewable.
+
+## Preserve the API and workflow
+
+- Preserve existing API paths, methods, request formats, response shapes, validation, and workflow transitions unless the user explicitly authorizes a change.
+- Label proposals as proposed in `docs/API_CONTRACT.md`; never silently present a proposed contract as implemented.
+- Before implementing a breaking API, data-model, authorization, or workflow change, document the impact in the relevant docs and make the change clear to the user and backend developer.
+- Do not edit backend files unless the task explicitly authorizes backend work. Do not change the database, migrations, local data, uploaded files, or deployment settings as incidental work.
+- The backend is authoritative for persisted business rules and access checks. Do not rely on hidden navigation or frontend validation as authorization.
+
+## Keep documentation current
+
+- After every frontend task, update the affected sections in `docs/FRONTEND_CONTEXT.md` so they match the actual source.
+- When an API request, response, validation rule, permission, or workflow dependency changes, update `docs/API_CONTRACT.md` in the same task.
+- Append a dated entry to the `Frontend Changelog` in `docs/FRONTEND_CONTEXT.md`. Preserve all earlier entries. Include files changed, visible behavior, API/data/workflow effects, backend impact, breaking-change status, actual checks and results, and a commit reference if one exists.
+- If no checks were run, say so. Never describe a test, build, browser check, migration, or deployment as successful unless it actually ran and the observed result supports that claim.
+- The source request supplied for the documentation setup ends mid-sentence at “4. Continuous Documentation Updates … 2. Add a”. Do not guess the missing words; follow the complete requirements that are present in the docs and later explicit user instructions.
+
+## Verification and handover
+
+- Before committing, run the relevant non-destructive build and integration checks when the environment is available. For the Python backend, the documented suite is `.\.venv\Scripts\python.exe -m unittest discover -s tests_python -v`. If a check cannot run, say so and do not claim success. Do not add tests unless requested.
+- Report commands that were actually run and any failures or limits. Check `git status` before staging or committing; do not commit unless requested.
+- For a frontend change that depends on backend behavior, state what the backend developer needs to implement or verify and link the relevant API contract section.
+
+## Baseline changes recorded
+
+This section records the documentation changes made for the initial frontend/backend handover on 2026-12-25. The detailed chronological entry is in `docs/FRONTEND_CONTEXT.md`.
+
+- Created `docs/FRONTEND_CONTEXT.md`: documented the current HTML/CSS/JavaScript frontend, project structure, screens, roles, form/data fields, existing workflows, local and Azure storage, environment variables, integration risks, pending decisions, and actual verification status.
+- Created `docs/API_CONTRACT.md`: inventoried the current FastAPI routes and documented methods, payload formats, response shapes, validation, role checks, file limits, and error conventions. Existing and proposed API requirements are separated.
+- Created this `AGENTS.md`: set persistent instructions to read/update the handover docs, preserve contracts and changelog history, identify breaking changes, avoid unauthorized backend/data/deployment edits, and report only checks actually run.
+- Recorded implementation findings in the docs: the source text ends at “2. Add a”; legacy `/api` frontend code is not a registered FastAPI contract; Finance-only and Quality-only project visibility need review.
+- No frontend/backend application code, database rows, uploaded files, Azure settings, or deployment resources were changed. Build, tests, browser checks, migration, deployment, and Git commit/push were not run for the documentation baseline.
+
+## 2026-12-25 GitHub backend handover
+
+- Created the fresh `backend-handover` branch from `main` in `IOT-collab/Production-Planning` and copied the Panel Shop Planner Python source snapshot into the branch working tree. The publication includes the HTML frontend, FastAPI backend, API and frontend handover docs, SQL scripts, inventory source data, and Python tests.
+- Excluded `.venv`, runtime `data` and `logs`, Python cache/bytecode, local `.env` files, and the source directory's `.git` metadata. No live database, uploads, secrets, or deployment settings were copied.
+- Updated the GitHub handover documentation to name the repository and branch and to record the actual check results. No application behavior, workflow rules, database data, or deployment configuration was changed for this handover.
+- **Checks run:** `..\Panel-Shop-Planner-Python\.venv\Scripts\python.exe -m unittest discover -s tests_python -v` from the clone. Five tests ran: four passed and `test_workflow` failed because its design-revision transition omits the revised file required by the current backend (`Missing required files`). This is recorded as a test fixture/workflow expectation mismatch; the backend requirement was not relaxed.
+- **Git state:** branch `backend-handover` created from `main`; final commit and push are pending.
