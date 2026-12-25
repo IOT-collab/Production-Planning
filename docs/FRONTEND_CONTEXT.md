@@ -370,3 +370,11 @@ Known operational limitation: opening `index.html` directly with a `file://` URL
 - **Frontend functionality / API / data model / workflow:** documentation only; no runtime behavior or contracts changed.
 - **Checks:** fetched `origin/backend-handover` and confirmed it matched the local branch before editing. No application tests, build, browser check, migration, or deployment were run for this docs-only update.
 - **Commit:** this documentation update is included in the GitHub branch history.
+
+### 2026-12-25 — Parallel backend development handoff
+
+- **Files modified:** `AGENTS.md`, `docs/FRONTEND_CONTEXT.md`.
+- **Purpose:** define `backend-handover` as the shared integration baseline and use a separate `backend-dev` branch for concurrent work from another laptop. Backend-only changes must preserve the frontend and follow `docs/API_CONTRACT.md`.
+- **Frontend functionality / API / data model / workflow:** documentation only; no runtime behavior or API contract changed.
+- **Checks:** confirmed local `backend-handover` matched the fetched GitHub branch before editing. No application tests, build, browser check, migration, or deployment were run for this docs-only update.
+- **Branch setup:** `backend-dev` will be created from the updated `backend-handover` commit and pushed to GitHub after this documentation update is committed.

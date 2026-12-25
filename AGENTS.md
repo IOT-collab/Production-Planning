@@ -48,7 +48,9 @@ This section records the documentation changes made for the initial frontend/bac
 
 ## GitHub workflow for future project changes
 
-- For each future project change authorized by the user, work from the `backend-handover` branch in `IOT-collab/Production-Planning` and push the completed change directly to that branch.
+- Use `backend-handover` in `IOT-collab/Production-Planning` as the shared frontend/backend integration baseline.
+- For work from another laptop or simultaneous backend development, start a separate `backend-dev` branch from the latest `backend-handover` and push the work to GitHub there. Do not have two laptops edit the same branch concurrently. Integrate backend changes after checking the API contract and testing them against the unchanged frontend.
 - Before editing, check the remote branch for updates so work from another laptop is preserved. Do not publish these changes to `main` or deploy live unless the user explicitly requests it.
+- For backend-only tasks, preserve `index.html` and its existing API calls unless the user authorizes frontend changes. Treat `docs/API_CONTRACT.md` as the shared API agreement; update it and coordinate any required frontend change when a route or payload must change.
 - Update this file with a concise record of each change, including files touched, behavior or contract impact, checks and results, and commit reference when available. For frontend work, also append the required entry to `docs/FRONTEND_CONTEXT.md`; update `docs/API_CONTRACT.md` when API behavior changes.
 - After committing and pushing, report the branch, commit, changed files, and actual verification results. Do not claim a check passed if it failed or did not run.
