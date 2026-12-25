@@ -377,4 +377,12 @@ Known operational limitation: opening `index.html` directly with a `file://` URL
 - **Purpose:** define `backend-handover` as the shared integration baseline and use a separate `backend-dev` branch for concurrent work from another laptop. Backend-only changes must preserve the frontend and follow `docs/API_CONTRACT.md`.
 - **Frontend functionality / API / data model / workflow:** documentation only; no runtime behavior or API contract changed.
 - **Checks:** confirmed local `backend-handover` matched the fetched GitHub branch before editing. No application tests, build, browser check, migration, or deployment were run for this docs-only update.
-- **Branch setup:** `backend-dev` will be created from the updated `backend-handover` commit and pushed to GitHub after this documentation update is committed.
+- **Branch setup:** `backend-dev` was created from `backend-handover` commit `f9ba86c` and pushed to GitHub.
+
+### 2026-12-25 — Daily branch sync instructions
+
+- **Files modified:** `AGENTS.md`, `docs/FRONTEND_CONTEXT.md`.
+- **Purpose:** require each laptop to sync before starting a work session and whenever frontend changes are pushed. The backend laptop merges `origin/backend-handover` into `backend-dev` before editing, then follows the shared API contract.
+- **Frontend functionality / API / data model / workflow:** documentation only; no runtime behavior or API contract changed.
+- **Checks:** confirmed GitHub heads for `backend-handover` and `backend-dev` both matched `f9ba86c` before editing. No application tests, build, browser check, migration, or deployment were run for this docs-only update.
+- **Branch sync:** the updated instructions will be pushed to both branches while they still share the same baseline; after that, the laptops can work independently.
