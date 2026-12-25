@@ -361,4 +361,4 @@ Known operational limitation: opening `index.html` directly with a `file://` URL
 - **Frontend functionality / API / data model / workflow:** no application behavior changed during publication. The handover snapshot includes all changes already present in the source directory.
 - **Backend impact / breaking changes:** no new backend or API changes in this publication task.
 - **Checks:** `..\Panel-Shop-Planner-Python\.venv\Scripts\python.exe -m unittest discover -s tests_python -v` ran in the clone: 5 tests, 4 passed, 1 failed. `test_workflow` expects the design-revision transition to proceed without attaching a revised file; current backend validation rejects that request with `Missing required files`. The application rule was left unchanged. No separate build, browser check, migration, or deployment was run.
-- **Git status:** branch created; commit and push pending.
+- **Git status:** branch `backend-handover` committed and pushed to `origin`; source snapshot commit `26f4c95` (`Add Panel Shop Planner backend handover`). Branch tracks `origin/backend-handover`. A follow-up documentation-only commit records the completed push status.
