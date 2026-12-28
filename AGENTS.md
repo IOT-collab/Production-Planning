@@ -52,7 +52,7 @@ This section records the documentation changes made for the initial frontend/bac
 - For work from another laptop or simultaneous backend development, start a separate `backend-dev` branch from the latest `backend-handover` and push the work to GitHub there. Do not have two laptops edit the same branch concurrently. Integrate backend changes after checking the API contract and testing them against the unchanged frontend.
 - Before editing, check the remote branch for updates so work from another laptop is preserved. Do not publish these changes to `main` or deploy live unless the user explicitly requests it.
 - At the start of each work session, sync first and read the latest `AGENTS.md` and frontend changelog. On the frontend/integration laptop, run `git fetch origin` then `git pull --ff-only origin backend-handover`. On the backend laptop, run `git fetch origin`, switch to `backend-dev`, then run `git merge origin/backend-handover` before editing. Sync again whenever a new frontend change is pushed.
-- For backend-only tasks, preserve `index.html` and its existing API calls unless the user authorizes frontend changes. Treat `docs/API_CONTRACT.md` as the shared API agreement; update it and coordinate any required frontend change when a route or payload must change.
+- For backend-only tasks, preserve `index.html` and its existing API calls unless the user authorizes frontend changes. Treat `docs/API_CONTRACT.md` as the shared API agreement, but do not edit that file without the user's explicit prior approval. If a route or payload change appears necessary, explain the proposed contract change and wait for approval before editing the contract or implementing that API change.
 - Update this file with a concise record of each change, including files touched, behavior or contract impact, checks and results, and commit reference when available. For frontend work, also append the required entry to `docs/FRONTEND_CONTEXT.md`; update `docs/API_CONTRACT.md` when API behavior changes.
 - After committing and pushing, report the branch, commit, changed files, and actual verification results. Do not claim a check passed if it failed or did not run.
 
@@ -63,3 +63,11 @@ This section records the documentation changes made for the initial frontend/bac
 - **Routing/API/data/workflow:** internal tab keys and navigation behavior were preserved; no API, database, or workflow changes.
 - **Checks:** no application tests or browser checks were run. `git diff --check` will be recorded with the publication.
 - **GitHub:** publish this update on `backend-handover`; keep `backend-dev` separate for the other laptop.
+
+## 2026-12-28 API contract approval rule
+
+- **Files changed:** `AGENTS.md`, `docs/FRONTEND_CONTEXT.md`.
+- **Rule:** do not modify `docs/API_CONTRACT.md` unless the user explicitly approves first. If an API route or payload change is needed, propose it and wait before changing the contract or implementing that API change.
+- **API contract file:** not modified.
+- **Application behavior / data / workflow:** unchanged.
+- **Checks:** documentation-only update; no application tests or browser checks run.

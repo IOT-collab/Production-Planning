@@ -394,3 +394,11 @@ Known operational limitation: opening `index.html` directly with a `file://` URL
 - **Routing/API/data/workflow:** display labels only. Existing internal tab keys, routes, API calls, database data, and workflow behavior are unchanged.
 - **Checks:** no application tests or browser checks were run for this label-only update. A Git whitespace check will be recorded with publication.
 - **Branch:** `backend-handover`; backend laptop's `backend-dev` branch remains separate.
+
+### 2026-12-28 — API contract edits require approval
+
+- **Files modified:** `AGENTS.md`, `docs/FRONTEND_CONTEXT.md`.
+- **User instruction:** do not change `docs/API_CONTRACT.md` without asking first. Future API contract edits require explicit approval; proposed route/payload changes must be presented before implementation.
+- **API contract file:** not changed.
+- **Application behavior / data / workflow:** unchanged.
+- **Checks:** documentation-only update; no application tests, browser checks, migration, or deployment run.
