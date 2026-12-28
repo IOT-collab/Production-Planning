@@ -7,6 +7,7 @@ import re
 from uuid import uuid4
 
 from .store import store
+from .review_flow import review_state
 from .workflow import AppError, Upload, check, now, permitted, process_date, value, visible
 
 PO_STAGES = ("payment", "deadline", "review1", "review2", "review3", "financeApproval")
@@ -16,9 +17,27 @@ def save_po_stage(plan, form):
     stage = value(form, "poStage", 16, True)
     check(stage in PO_STAGES, "Invalid PO section")
     stages = plan.setdefault("poStages", {})
+    if stage.startswith("review"):
+        try:
+            review_no = int(stage[-1])
+        except ValueError:
+            raise AppError("Invalid PO review")
+        state = review_state({n: (stages.get(f"review{n}") or {}).get("reviewResult")
+                              for n in (1, 2, 3)})
+        check(state["activeReview"] == review_no,
+              "Only the active PO review can be recorded", 409)
+        result = value(form, "reviewResult", 16, True)
+        check(result in ("Approved", "Failed"), "Choose Approved or Failed")
+    elif stage == "financeApproval":
+        state = review_state({n: (stages.get(f"review{n}") or {}).get("reviewResult")
+                              for n in (1, 2, 3)})
+        check(state["approvedAt"] is not None,
+              "Finance approval is available after a PO review is approved", 409)
     entry = stages.setdefault(stage, {})
     entry["date"] = process_date(form)
     entry["notes"] = value(form, "notes", 2000)
+    if stage.startswith("review"):
+        entry["reviewResult"] = result
     upload = form.get("paymentFile")
     if stage in ("payment", "financeApproval"):
         if stage == "payment":

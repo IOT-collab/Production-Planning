@@ -55,7 +55,8 @@ QUALITY_INSPECTION_DDL = """CREATE TABLE QualityInspections (
  stageKey varchar(32) NOT NULL CHECK(stageKey IN ('laser-cutting','bending-machine','welding-work',
  'grinding','surfacing','treatment-plant','paint-shop','assembly','filter','bush','wiring',
  'full-body-assembly')),
- reviewNo int NOT NULL CHECK(reviewNo BETWEEN 1 AND 3), processDate varchar(10) NOT NULL,
+ reviewNo int NOT NULL CHECK(reviewNo BETWEEN 1 AND 3),
+ reviewResult nvarchar(16) CHECK(reviewResult IN ('Approved','Failed')), processDate varchar(10) NOT NULL,
  inspectionTime varchar(5) NOT NULL, inspectionIncharge nvarchar(150) NOT NULL,
  blobId varchar(40) UNIQUE, filename nvarchar(240), bytes int, sha256 varchar(64),
  created varchar(32) NOT NULL, actor varchar(64) NOT NULL
@@ -142,6 +143,9 @@ class Store:
             conn.execute(PRODUCTION_UPDATE_DDL.replace("CREATE TABLE", "CREATE TABLE IF NOT EXISTS"))
             conn.execute(CAPACITY_SETTINGS_DDL.replace("CREATE TABLE", "CREATE TABLE IF NOT EXISTS"))
             conn.execute(QUALITY_INSPECTION_DDL.replace("CREATE TABLE", "CREATE TABLE IF NOT EXISTS"))
+            quality_columns = {r["name"] for r in conn.execute("PRAGMA table_info(QualityInspections)")}
+            if "reviewResult" not in quality_columns:
+                conn.execute("ALTER TABLE QualityInspections ADD reviewResult nvarchar(16)")
             production_columns = {r["name"] for r in conn.execute("PRAGMA table_info(ProductionUpdates)")}
             for column, datatype in (("completedQty", "int"), ("delayReason", "nvarchar(1000) NOT NULL DEFAULT ''"),
                                      ("downtimeHours", "real")):

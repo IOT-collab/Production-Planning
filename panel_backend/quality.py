@@ -6,6 +6,7 @@ from uuid import uuid4
 
 from .production import PROCESSES
 from .store import store
+from .review_flow import review_state
 from .workflow import Upload, check, now, permitted, process_date, value, visible
 
 QUALITY_ROLES = ("Quality", "Production", "Assembly", "PlantHead", "Design", "MD", "Sales")
@@ -20,6 +21,8 @@ def save_inspection(user, form):
     check(stage in PROCESSES, "Select a production process")
     review_raw = value(form, "reviewNo", 1, True)
     check(review_raw in ("1", "2", "3"), "Review number must be 1, 2 or 3")
+    result = value(form, "reviewResult", 16, True)
+    check(result in ("Approved", "Failed"), "Choose Approved or Failed")
     dated = process_date(form)
     inspection_time = value(form, "inspectionTime", 5, True)
     check(re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", inspection_time),
@@ -42,6 +45,13 @@ def save_inspection(user, form):
         check(any(permitted(user, role) for role in QUALITY_ROLES),
               "Quality inspection access required", 403)
         p = rows[0]
+        prior = q("SELECT reviewNo,reviewResult FROM QualityInspections WHERE project=@project "
+                  "AND stageKey=@stage ORDER BY created DESC",
+                  {"project": project, "stage": stage})
+        state = review_state({n: next((row["reviewResult"] for row in prior
+                                      if row["reviewNo"] == n), None) for n in (1, 2, 3)})
+        check(state["activeReview"] == int(review_raw),
+              "Only the active quality review can be recorded", 409)
         version = p["versionNo"] + 1
         if upload:
             store.put(blob_id, upload.data)
@@ -49,12 +59,12 @@ def save_inspection(user, form):
                     "WHERE id=@id AND versionNo=@old",
                     {"version": version, "stamp": stamp, "id": project, "old": p["versionNo"]})
         check(updated == 1, "Project changed. Reopen it and try again.", 409)
-        q("INSERT INTO QualityInspections(inspectionId,project,stageKey,reviewNo,processDate,"
+        q("INSERT INTO QualityInspections(inspectionId,project,stageKey,reviewNo,reviewResult,processDate,"
           "inspectionTime,inspectionIncharge,blobId,filename,bytes,sha256,created,actor) "
-          "VALUES(@inspection,@project,@stage,@review,@date,@time,@incharge,@blob,@filename,"
+          "VALUES(@inspection,@project,@stage,@review,@result,@date,@time,@incharge,@blob,@filename,"
           "@bytes,@hash,@created,@actor)",
           {"inspection": inspection_id, "project": project, "stage": stage,
-           "review": int(review_raw), "date": dated, "time": inspection_time,
+           "review": int(review_raw), "result": result, "date": dated, "time": inspection_time,
            "incharge": incharge, "blob": blob_id, "filename": upload.name if upload else None,
            "bytes": len(upload.data) if upload else None,
            "hash": hashlib.sha256(upload.data).hexdigest() if upload else None,
@@ -66,7 +76,7 @@ def save_inspection(user, form):
            "decision": f"Quality inspection · {PROCESSES[stage]} · Review {review_raw}",
            "notes": "Inspection recorded at " + inspection_time,
            "created": stamp, "date": dated, "incharge": incharge,
-           "snapshot": json.dumps({"stageKey": stage, "reviewNo": int(review_raw),
+          "snapshot": json.dumps({"stageKey": stage, "reviewNo": int(review_raw), "reviewResult": result,
                                    "inspectionTime": inspection_time}, separators=(",", ":"))})
     return {"id": project, "inspectionId": inspection_id, "stageKey": stage,
-            "reviewNo": int(review_raw)}
+            "reviewNo": int(review_raw), "reviewResult": result}

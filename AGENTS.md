@@ -71,3 +71,11 @@ This section records the documentation changes made for the initial frontend/bac
 - **API contract file:** not modified.
 - **Application behavior / data / workflow:** unchanged.
 - **Checks:** documentation-only update; no application tests or browser checks run.
+
+## 2026-12-28 Sequential review approval flow
+
+- **Files changed:** `index.html`, `panel_backend/review_flow.py`, `panel_backend/workflow.py`, `panel_backend/design_reviews.py`, `panel_backend/planning.py`, `panel_backend/quality.py`, `panel_backend/store.py`, `panel_backend/migrate.py`, `schema.sql`, `docs/API_CONTRACT.md`, and `docs/FRONTEND_CONTEXT.md`.
+- **Behavior:** Client review, Design-area client review, PO Finance Review 1/2/3, and every Quality Inspection process now permit only the active review. `Approved` closes that chain; `Failed` opens the next review; a failed Review 3 places that chain on hold. PO Finance Head approval is enabled only after one of the PO reviews is approved. The backend validates these transitions as the source of truth, and the UI displays outcomes, skipped reviews, and hold status.
+- **API/data impact:** review writes require `reviewResult=Approved|Failed`. Client and Design review outcomes are saved in `Events.snapshot`; PO outcomes remain in `Projects.planData.poStages`; Quality outcomes are stored in `QualityInspections.reviewResult`. Local SQLite and Azure SQL initialization add the nullable Quality result field for existing databases. Existing quality review rows without an outcome are treated as the active review until a result is recorded. `docs/API_CONTRACT.md` was updated with the user's explicit approval for this feature.
+- **Checks run:** Python syntax compilation completed successfully. Node parsed the page's inline scripts and embedded workflow scripts successfully. `git diff --check` completed with no whitespace errors. Application tests and browser checks were not run.
+- **Git:** implemented on `backend-handover`; publish to that branch only, keeping `backend-dev` separate for the other laptop.

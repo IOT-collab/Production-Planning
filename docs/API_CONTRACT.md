@@ -76,7 +76,9 @@ The request is `FormData`; fields depend on create/current step. On every write,
 - `versionNo` (required integer form field; initial expected value 0)
 - Optional initial plan keys parsed by `planning.details`: `po`, `poDate`, `due`, `team`, `financeIncharge`, `paymentTerms`, `timeDeadline`, `qtyPlan`, `value`.
 
-**Workflow fields used depending on step:** `id`, `versionNo`, `processDate`, optional `personIncharge`, `notes` (or `clientRemark` at client-review step); `specification` for technical-specification upload; `f0`–`f5` for document kinds; repeated `item` and `qty` values for BOM rows; `workflowAction=spec|plant|md` at Final Proposal; `shared=1`, `response=Accepted|Changes requested`, and for requested changes `change`, `impact=Within budget|Extra charge`, `amount` when extra cost applies. Step-specific authorization, transitions, required files and file extensions are enforced in `workflow.save()`.
+**Workflow fields used depending on step:** `id`, `versionNo`, `processDate`, optional `personIncharge`, `notes` (or `clientRemark` at client-review step); `reviewResult=Approved|Failed` is required at each top-level Client review; `specification` for technical-specification upload; `f0`–`f5` for document kinds; repeated `item` and `qty` values for BOM rows; `workflowAction=spec|plant|md` at Final Proposal; `shared=1`, `response=Accepted|Changes requested`, and for requested changes `change`, `impact=Within budget|Extra charge`, `amount` when extra cost applies. Step-specific authorization, transitions, required files and file extensions are enforced in `workflow.save()`.
+
+Client review is a sequential approval chain. Review 1 is active first; `Approved` advances to Final Proposal and closes the chain. `Failed` opens Review 2; Review 2 approval closes the chain and Review 2 failure opens Review 3. Review 3 failure leaves the project at Client review on hold. The backend rejects a request for a review other than the active round. Existing review rows without an outcome remain visible and are treated as the currently open round until a result is recorded.
 
 Document kinds are 0 General Notes, 1 GA, 2 IGA, 3 SLD, 4 Schematic diagram, 5 BOM. Technical specifications are stored separately in `Specifications` and uploaded using `specification`.
 
@@ -98,7 +100,10 @@ Common minimal success response:
   "incoming":{"serialNo":1,"costingPerson":"Name","orderStatus":"Pending",
     "orderType":"New order","priority":"High","readyForProposal":0,"processDate":null},
   "bom":[],"files":{},"events":[],"documentHistory":[],
-  "productionUpdates":[],"qualityInspections":[],"designReviews":[],
+  "productionUpdates":[],"qualityInspections":[],"qualityReviewStates":{},"designReviews":[],
+  "designReviewState":{"activeReview":1,"approvedAt":null,"onHold":false,"failedAt":null},
+  "clientReviewState":{"activeReview":1,"approvedAt":null,"onHold":false,"failedAt":null},
+  "poReviewState":{"activeReview":1,"approvedAt":null,"onHold":false,"failedAt":null},
   "designDistribution":{},"finalReview":{"spec":null,"plant":null,"md":null}
 }
 ```
@@ -121,7 +126,7 @@ Fields: `id`, `versionNo`, `processDate`, optional `purchaserName`, `materials` 
 
 ### Design reviews — `POST /api/design-reviews`
 
-Fields: `id`, `versionNo`, `review` (`1`, `2`, `3`), `processDate`, optional `personIncharge`, `notes` (max 2,000), optional files `generalNotes`, `ga`, `iga`. A note or at least one file is required. Allowed extensions: PDF, DOCX, DWG, DXF, PNG/JPG/JPEG, XLSX; each max 10 MiB. Response `{ "id": "...", "versionNo": n }`.
+Fields: `id`, `versionNo`, `review` (`1`, `2`, `3`), required `reviewResult` (`Approved` or `Failed`), `processDate`, optional `personIncharge`, `notes` (max 2,000), optional files `generalNotes`, `ga`, `iga`. A note or at least one file is required. Only the active review can be saved. Approval closes the chain; failure opens the next round; Review 3 failure puts the chain on hold. Allowed file extensions: PDF, DOCX, DWG, DXF, PNG/JPG/JPEG, XLSX; each max 10 MiB. Response includes `id`, `versionNo`, `review` and `reviewResult`. `GET /api/projects` includes `designReviewState`.
 
 ### Design distribution
 
@@ -135,7 +140,7 @@ Fields: `id`, `stageKey`, `processDate`, `workerName`, `supervisorName`, `comple
 
 ### Quality inspections — `POST /api/quality-inspections`
 
-Fields: `id`, `stageKey` (same enum as production), `reviewNo` 1/2/3, `processDate`, `inspectionTime` (24-hour HH:MM), `inspectionIncharge`, optional `inspectionFile`. Available only when the project is at stored step 12. Attachment can be PDF, image, XLS/XLSX, DOC/DOCX, DWG or DXF, max 10 MiB. Response includes id, inspectionId, stageKey and integer reviewNo.
+Fields: `id`, `stageKey` (same enum as production), `reviewNo` 1/2/3, required `reviewResult` (`Approved` or `Failed`), `processDate`, `inspectionTime` (24-hour HH:MM), `inspectionIncharge`, optional `inspectionFile`. Available only when the project is at stored step 12. Each production stage has its own sequential review chain: approval closes that stage's chain, failure opens the next round, and Review 3 failure leaves that stage on hold. The backend rejects non-active rounds. Attachment can be PDF, image, XLS/XLSX, DOC/DOCX, DWG or DXF, max 10 MiB. Response includes id, inspectionId, stageKey, integer reviewNo and reviewResult. Project responses include per-stage `qualityReviewStates`.
 
 ### Capacity — `GET/POST /api/capacity`
 
@@ -159,7 +164,7 @@ Shared fields: `id`, `versionNo`, `action`, optional `processDate`, `notes`.
 - `action=order`: save order details; fields parsed by `planning.details`: `po`, `poDate`, `due`, `team`, `financeIncharge`, `paymentTerms`, `timeDeadline`, `qtyPlan`, `value`.
 - `action=po`: same details, but `po` and `poDate` required; allowed at stored step >= 8. If current step is 8, response is `{id, goToDesign:true}` and server advances stored step to 10.
 - `action=design-incharge`: optional `designIncharge`; Design/PlantHead/MD permission.
-- `action=po-stage`: `poStage` enum `payment`, `deadline`, `review1`, `review2`, `review3`, `financeApproval`; `processDate`; optional `notes`. Payment stage accepts `paymentTerms` plus optional `paymentFile`; deadline requires `timeDeadline`; financeApproval accepts required `financeIncharge` plus optional `paymentFile`. Review stages use notes. Payment files: PDF/DOCX/XLSX/CSV/PNG/JPG/JPEG, max 10 MiB. PO-stage writes are allowed at or after step 8 for Sales/Finance/MD.
+- `action=po-stage`: `poStage` enum `payment`, `deadline`, `review1`, `review2`, `review3`, `financeApproval`; `processDate`; optional `notes`. Payment stage accepts `paymentTerms` plus optional `paymentFile`; deadline requires `timeDeadline`; financeApproval accepts required `financeIncharge` plus optional `paymentFile` and is available only after a PO review is approved. Review stages require `reviewResult=Approved|Failed` plus optional notes. Only the active review can be saved; approval ends the chain, failure opens the next round, and Review 3 failure leaves the chain on hold. Payment files: PDF/DOCX/XLSX/CSV/PNG/JPG/JPEG, max 10 MiB. PO-stage writes are allowed at or after step 8 for Sales/Finance/MD.
 - `action=progress` or `complete`: production/assembly/mechanical/electrical permission; project at step 12; `percent` required for progress and must be 0–99. Updates planner station and percentage.
 
 Base PO `details` validation: ISO `poDate`/`due`, due not earlier than PO date; `timeDeadline` must be `YYYY-MM-DDTHH:MM`; `qtyPlan` positive integer up to 10,000; `value` finite from 0 to below 1e12. Response: `{ "id": "...", "goToDesign": false }` for ordinary update.

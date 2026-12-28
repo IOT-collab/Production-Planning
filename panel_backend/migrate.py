@@ -60,6 +60,10 @@ def migrate():
             cursor.execute(CAPACITY_SETTINGS_DDL)
         if cursor.execute("SELECT OBJECT_ID('dbo.QualityInspections', 'U')").fetchone()[0] is None:
             cursor.execute(QUALITY_INSPECTION_DDL)
+        if cursor.execute("SELECT COL_LENGTH('dbo.QualityInspections', 'reviewResult')").fetchone()[0] is None:
+            cursor.execute("ALTER TABLE dbo.QualityInspections ADD reviewResult nvarchar(16) NULL "
+                           "CONSTRAINT CK_QualityInspections_reviewResult "
+                           "CHECK(reviewResult IN ('Approved','Failed'))")
         for table in ("Events", "IncomingOrders"):
             if cursor.execute(f"SELECT COL_LENGTH('dbo.{table}', 'processDate')").fetchone()[0] is None:
                 cursor.execute(f"ALTER TABLE {table} ADD processDate varchar(10)")

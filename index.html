@@ -311,8 +311,11 @@ async function qualityInspectionView(selectedId=''){
    function reviewRow(key,reviewNo){
     const entries=history.filter(x=>x.stageKey===key&&Number(x.reviewNo)===reviewNo)
     const latest=entries[0]
-    const detail=latest?'<span><b>Recorded</b> · '+esc(latest.processDate)+' '+esc(latest.inspectionTime)+' · '+esc(latest.inspectionIncharge)+(entries.length>1?' · '+entries.length+' records':'')+(latest.file?' · <a href="'+esc(latest.file.url)+'">'+esc(latest.file.name)+'</a>':'')+'</span>':'<span class=muted>Pending</span>'
-    return '<div class=qualityReview><b>Review '+reviewNo+'</b>'+detail+'<button data-quality-stage="'+key+'" data-quality-review="'+reviewNo+'" '+(!jobs.length?'disabled':'')+'>'+(latest?'Add review record':'Record review')+'</button></div>'
+    const state=project?.qualityReviewStates?.[key]||{activeReview:1}
+    const active=state.activeReview===reviewNo
+    const detail=latest?'<span><b>'+(latest.reviewResult?esc(latest.reviewResult):'Outcome not recorded')+'</b> · '+esc(latest.processDate)+' '+esc(latest.inspectionTime)+' · '+esc(latest.inspectionIncharge)+(latest.file?' · <a href="'+esc(latest.file.url)+'">'+esc(latest.file.name)+'</a>':'')+'</span>':'<span class=muted>'+(active?'Ready for review':'Opens after the previous review fails')+'</span>'
+    const closed=state.approvedAt?'Chain approved at Review '+state.approvedAt:state.onHold?'On hold after Review 3 failed':''
+    return '<div class=qualityReview><b>Review '+reviewNo+'</b>'+detail+'<button data-quality-stage="'+key+'" data-quality-review="'+reviewNo+'" '+(!jobs.length||!active?'disabled':'')+'>'+(active?'Record review':closed||'Not active')+'</button></div>'
    }
    $('qualityStages').innerHTML=productionProcessGroups.map(group=>'<article class=sheet style="margin-top:12px"><h3>'+group.title+'</h3><div class=qualityGrid>'+group.items.map(([name,key])=>'<section class=qualityCard><h4>'+name+'</h4>'+[1,2,3].map(n=>reviewRow(key,n)).join('')+'</section>').join('')+'</div></article>').join('')
   }
@@ -322,7 +325,7 @@ async function qualityInspectionView(selectedId=''){
    const project=jobs.find(o=>o.id===$('qualityProject').value),key=button.dataset.qualityStage,reviewNo=button.dataset.qualityReview
    const process=productionProcessGroups.flatMap(g=>g.items).find(item=>item[1]===key),latest=(project.qualityInspections||[]).find(x=>x.stageKey===key&&Number(x.reviewNo)===Number(reviewNo))
    const inspectionTime=new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'})
-   show(process[0]+' · Review '+reviewNo,'<form id=qualityInspectionForm><div class=ordergrid><label>Process date<input name=processDate type=date required value="'+boardDate(0)+'"></label><label>Inspection time<input name=inspectionTime type=time required value="'+inspectionTime+'"></label><label>Inspection incharge name<input name=inspectionIncharge maxlength=150 required value="'+esc(latest?.inspectionIncharge||'')+'"></label><label class=wide>Upload inspection record / photo<input name=inspectionFile type=file accept=".pdf,.png,.jpg,.jpeg,.webp,.xls,.xlsx,.doc,.docx,.dwg,.dxf"></label></div><small>Upload is optional · PDF, image, spreadsheet, Word, DWG or DXF · maximum 10 MB</small><button class=primary>Save Review '+reviewNo+'</button></form>')
+   show(process[0]+' · Review '+reviewNo,'<form id=qualityInspectionForm><div class=ordergrid><label>Review result<select name=reviewResult required><option value="">Choose result</option><option>Approved</option><option>Failed</option></select></label><label>Process date<input name=processDate type=date required value="'+boardDate(0)+'"></label><label>Inspection time<input name=inspectionTime type=time required value="'+inspectionTime+'"></label><label>Inspection incharge name<input name=inspectionIncharge maxlength=150 required value="'+esc(latest?.inspectionIncharge||'')+'"></label><label class=wide>Upload inspection record / photo<input name=inspectionFile type=file accept=".pdf,.png,.jpg,.jpeg,.webp,.xls,.xlsx,.doc,.docx,.dwg,.dxf"></label></div><small>Upload is optional · PDF, image, spreadsheet, Word, DWG or DXF · maximum 10 MB</small><button class=primary>Save Review '+reviewNo+'</button></form>')
    $('qualityInspectionForm').onsubmit=async ev=>{
     ev.preventDefault();const submit=ev.submitter;submit.disabled=true
     const form=new FormData(ev.target);form.set('id',project.id);form.set('stageKey',key);form.set('reviewNo',reviewNo)
@@ -601,16 +604,20 @@ function editDesignReviews(o){
  const titles=['','Client review 1','Client review 2','Client review 3']
  const fileFields=[['0','General Notes'],['1','GA'],['2','IGA']]
  const saved=o.designReviews||[]
+ const state=o.designReviewState||{activeReview:1}
  show('Client reviews · '+o.customer,
   [1,2,3].map(n=>{
    const entries=saved.filter(r=>r.review===n)
+   const active=state.activeReview===n
+   const status=state.approvedAt?(n===state.approvedAt?'Approved':'Skipped after Review '+state.approvedAt):state.onHold?'On hold after Review 3 failed':active?'Active review':entries[0]?.reviewResult||'Opens if the previous review fails'
    return '<article class=sheet style="margin:12px 0"><h3>'+titles[n]+'</h3>'+
-    (entries.length?entries.map(r=>'<section style="border-top:1px solid #d5dfe5;padding:8px 0"><small>'+esc(r.date||'')+(r.personIncharge?' · '+esc(r.personIncharge):'')+'</small>'+
+    '<em class="'+(state.approvedAt?'good':state.onHold?'hold':active?'blue':'')+'">'+status+'</em>'+
+    (entries.length?entries.map(r=>'<section style="border-top:1px solid #d5dfe5;padding:8px 0"><small>'+esc(r.date||'')+(r.personIncharge?' · '+esc(r.personIncharge):'')+' · '+esc(r.reviewResult||'Outcome not recorded')+'</small>'+
      (r.notes?'<p>'+esc(r.notes)+'</p>':'')+fileFields.map(([k,label])=>r.files?.[k]?'<p>'+label+' · <a href="'+esc(r.files[k].url)+'">'+esc(r.files[k].name)+'</a></p>':'').join('')+'</section>').join(''):'<small>No review recorded</small>')+
-    '<form data-review-form="'+n+'"><label>Process date<input type=date name=processDate value="'+boardDate(0)+'" required></label>'+
+    (active?'<form data-review-form="'+n+'"><label>Review result<select name=reviewResult required><option value="">Choose result</option><option>Approved</option><option>Failed</option></select></label><label>Process date<input type=date name=processDate value="'+boardDate(0)+'" required></label>'+
     '<label>Person Incharge<input name=personIncharge maxlength=150></label><label>General notes<textarea name=notes maxlength=2000></textarea></label>'+
     fileFields.map(([k,label])=>'<label>'+label+'<input type=file name="'+({'0':'generalNotes','1':'ga','2':'iga'}[k])+'" accept=".pdf,.docx,.dwg,.dxf,.png,.jpg,.jpeg,.xlsx"></label>').join('')+
-    '<button class=primary>Save '+titles[n]+'</button></form></article>'
+    '<button class=primary>Save '+titles[n]+'</button></form>':'<p><small>Review is skipped after approval. It becomes available only if the previous review fails.</small></p>')+'</article>'
   }).join(''))
  $('pop').querySelectorAll('[data-review-form]').forEach(form=>form.onsubmit=async e=>{
   e.preventDefault()
@@ -824,12 +831,22 @@ function drawPoSections(o){
  const root=$('poWorkflow');if(!root)return
  if(!o){root.innerHTML='<p>Select a project to enter payment terms and reviews.</p>';return}
  const plan=o.plan||{},saved=plan.poStages||{},entry=saved[poSection]||{}
+ const reviewState=o.poReviewState||{activeReview:1}
  const label=poSections.find(([key])=>key===poSection)[1]
  const files=saved[poSection]?.files||[]
  const field=(title,name,type,value='')=>'<label>'+title+'<input name="'+name+'" type="'+type+'" value="'+esc(value)+'"></label>'
- root.innerHTML='<div class="flex" role=group aria-label="PO sections">'+poSections.map(([key,title])=>
-  '<button type=button data-section="'+key+'" aria-pressed="'+(key===poSection)+'" class="'+(key===poSection?'primary':'')+'">'+title+(saved[key]?.date?' ✓':'')+'</button>').join('')+
+ const isReview=poSection.startsWith('review'),reviewNo=isReview?Number(poSection.slice(-1)):0
+ const sectionEnabled=!isReview||reviewState.activeReview===reviewNo
+ const financeEnabled=poSection!=='financeApproval'||reviewState.approvedAt!=null
+ const sectionStatus=reviewState.approvedAt?'Approved at Review '+reviewState.approvedAt:reviewState.onHold?'On hold after Review 3 failed':''
+ root.innerHTML='<div class="flex" role=group aria-label="PO sections">'+poSections.map(([key,title])=>{
+  const n=key.startsWith('review')?Number(key.slice(-1)):0
+  const allowed=!n||reviewState.activeReview===n
+  const text=n&&saved[key]?.reviewResult?' · '+saved[key].reviewResult:n&&reviewState.approvedAt?' · Skipped':n&&reviewState.onHold?' · On hold':''
+  return '<button type=button data-section="'+key+'" '+(!allowed||key==='financeApproval'&&!financeEnabled?'disabled':'')+' aria-pressed="'+(key===poSection)+'" class="'+(key===poSection?'primary':'')+'">'+title+(saved[key]?.date?' ✓':'')+text+'</button>'
+ }).join('')+
   '</div><div class="sheet pad" style="margin:14px 0"><h3>'+label+'</h3><form id=poStageForm>'+
+  (isReview?'<p><em class="'+(reviewState.onHold?'hold':'blue')+'">'+(reviewState.onHold?sectionStatus:'Only the active review is open. Approval ends the review chain; failure opens the next round.')+'</em></p>':poSection==='financeApproval'&&!financeEnabled?'<p><em class=hold>Finance Head approval opens after a review is approved.</em></p>':'')+
   (poSection==='payment'?field('Payment Terms','paymentTerms','text',plan.paymentTerms||'')+
    '<label>Upload payment terms file<input type=file name=paymentFile accept=".pdf,.docx,.xlsx,.csv,.png,.jpg,.jpeg"></label>'+
    files.map(f=>'<p><a href="/api/po-files/'+encodeURIComponent(o.id)+'/'+esc(f.id)+'">'+esc(f.name)+'</a></p>').join(''):
@@ -838,8 +855,8 @@ function drawPoSections(o){
     files.map(f=>'<p><a href="/api/po-files/'+encodeURIComponent(o.id)+'/'+esc(f.id)+'">'+esc(f.name)+'</a></p>').join(''):
    poSection==='deadline'?field('Time Deadline','timeDeadline','datetime-local',plan.timeDeadline||''):'')+
   field(poSection==='financeApproval'?'Approval Date':'Process Date','processDate','date',entry.date||boardDate(0))+
-  (poSection.startsWith('review')?'<label>Review remark<textarea name=notes maxlength=2000>'+esc(entry.notes||'')+'</textarea></label>':'')+
-  '<button class=primary>Save '+label+'</button></form></div>'
+  (isReview?'<label>Review result<select name=reviewResult required><option value="">Choose result</option><option>Approved</option><option>Failed</option></select></label><label>Review remark<textarea name=notes maxlength=2000>'+esc(entry.notes||'')+'</textarea></label>':'')+
+  '<button class=primary '+(!sectionEnabled||!financeEnabled?'disabled':'')+'>Save '+label+'</button></form></div>'
  root.querySelectorAll('[data-section]').forEach(b=>b.onclick=()=>{poSection=b.dataset.section;drawPoSections(o)})
  $('poStageForm').onsubmit=async e=>{
   e.preventDefault()
@@ -2264,7 +2281,17 @@ function embedWorkflow(demo,section){
  $('title').textContent=demo?'Sample workflow':section
  $('search').remove()
  const css=plannerShell.split('<style>')[1].split('</style>')[0].split('dialog{')[0]
- frame.srcdoc=sampleWorkflow.replace('<!doctype html>','<!doctype html><html data-theme="light" style="color-scheme:light">').replace('<aside>','<style>'+css+' main button.primary{background:var(--accent);color:var(--accent-fg)}</style><script>window.orderId='+JSON.stringify(window.selectedOrder||'')+';window.sectionName='+JSON.stringify(section)+';window.demoMode='+demo+'<\/script><aside>')
+ let workflow=sampleWorkflow
+ workflow=workflow.replace("function clientRoundNumber(o){\n return [1,2,3].find(i=>!o.clientRounds?.[i])||3\n}",
+  "function clientRoundNumber(o){\n return o.clientReviewState?.activeReview||[1,2,3].find(i=>!o.clientRounds?.[i])||3\n}")
+ workflow=workflow.replace('<label>Client remark<textarea name=clientRemark maxlength=2000></textarea></label>',
+  '<label>Review result<select name=reviewResult required><option value="">Choose result</option><option>Approved</option><option>Failed</option></select></label><label>Client remark<textarea name=clientRemark maxlength=2000></textarea></label>')
+ workflow=workflow.replace("(r?.date?'<small>Updated · '+esc(r.date)+'</small>':'')+personMarkup(r?.personIncharge)",
+  "(r?.date?'<small>Updated · '+esc(r.date)+'</small>':'')+(r?.reviewResult?'<small>Result · '+esc(r.reviewResult)+'</small>':'')+personMarkup(r?.personIncharge)")
+ workflow=workflow.replace("if(pos===5){\n  let dt=", "if(pos===5){\n  field('reviewResult').value='Approved'\n  let dt=")
+ workflow=workflow.replace("'<div class=row><button class=primary>'+(n===5?'Save '+clientRoundLabel(clientRoundNumber(p)):n===8?'Save client response':actions[n])+'</button>'+",
+  "'<div class=row><button class=primary '+(n===5&&p.clientReviewState?.onHold?'disabled':'')+'>'+(n===5?'Save '+clientRoundLabel(clientRoundNumber(p)):n===8?'Save client response':actions[n])+'</button>'+\n")
+ frame.srcdoc=workflow.replace('<!doctype html>','<!doctype html><html data-theme="light" style="color-scheme:light">').replace('<aside>','<style>'+css+' main button.primary{background:var(--accent);color:var(--accent-fg)}</style><script>window.orderId='+JSON.stringify(window.selectedOrder||'')+';window.sectionName='+JSON.stringify(section)+';window.demoMode='+demo+'<\/script><aside>')
 }
 function finishFlow(projects){
  demoRelease=true;

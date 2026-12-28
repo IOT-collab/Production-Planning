@@ -10,6 +10,7 @@ import re
 from uuid import uuid4
 
 from .store import store
+from .review_flow import event_review_results, review_state
 
 TEAMS = {"Purchase": [5], "Mechanical": [1, 2, 0, 3, 4], "Assembly": [3, 4, 1, 2, 0, 5]}
 ROLES = ["Sales", "Design", "PlantHead", "MD", "Sales", "Sales", "Design", "Sales",
@@ -133,9 +134,9 @@ def projects(user):
         production_rows = q("SELECT updateId,project,stageKey,processDate,workerName,supervisorName,"
                             "completedQty,delayReason,downtimeHours,blobId,filename,created,actor FROM ProductionUpdates "
                             "ORDER BY processDate DESC,created DESC")
-        quality_rows = q("SELECT inspectionId,project,stageKey,reviewNo,processDate,inspectionTime,"
+        quality_rows = q("SELECT inspectionId,project,stageKey,reviewNo,reviewResult,processDate,inspectionTime,"
                          "inspectionIncharge,blobId,filename,created,actor FROM QualityInspections "
-                         "ORDER BY processDate DESC,inspectionTime DESC,created DESC")
+                         "ORDER BY created DESC")
         manage_distribution = any(permitted(user, role)
                                   for role in ("Design", "Sales", "MD", "PlantHead"))
         mechanical_ids = {row["project"] for row in distribution_rows
@@ -149,6 +150,10 @@ def projects(user):
                          "FROM IncomingOrders WHERE project=@id", p)
             p["incoming"] = incoming[0] if incoming else None
             p["plan"] = json.loads(p.pop("planData", None) or "{}")
+            po_stages = p["plan"].get("poStages") or {}
+            p["poReviewState"] = review_state({
+                n: (po_stages.get(f"review{n}") or {}).get("reviewResult") for n in (1, 2, 3)
+            })
             p["sourceJob"] = p["plan"].get("sourceJob")
             p["stageUnknown"] = bool(p["sourceJob"] and not p["sourceJob"].get("tracking"))
             if p["sourceJob"]:
@@ -171,7 +176,7 @@ def projects(user):
             for f in documents:
                 if f["kind"] in allowed(user, p):
                     p["files"][str(f["kind"])] = file_info(f)
-            events = q("SELECT versionNo,actor,actedAs,created,decision,notes,fromStep,processDate,personIncharge "
+            events = q("SELECT versionNo,actor,actedAs,created,decision,notes,fromStep,processDate,personIncharge,snapshot "
                        "FROM Events WHERE project=@id ORDER BY versionNo", p)
             for event in events:
                 event["processDate"] = event["processDate"] or event["created"][:10]
@@ -204,7 +209,8 @@ def projects(user):
                     "url": "/api/files/" + file["blobId"],
                 })
             p["created"] = events[0]["created"] if events else None
-            p["events"] = events
+            p["events"] = [{key: value for key, value in event.items() if key != "snapshot"}
+                           for event in events]
             p["productionUpdates"] = [
                 {"id": row["updateId"], "stageKey": row["stageKey"], "processDate": row["processDate"],
                  "workerName": row["workerName"], "supervisorName": row["supervisorName"],
@@ -215,11 +221,18 @@ def projects(user):
                 for row in production_rows if row["project"] == p["id"]]
             p["qualityInspections"] = [
                 {"id": row["inspectionId"], "stageKey": row["stageKey"], "reviewNo": row["reviewNo"],
+                 "reviewResult": row["reviewResult"],
                  "processDate": row["processDate"], "inspectionTime": row["inspectionTime"],
                  "inspectionIncharge": row["inspectionIncharge"], "created": row["created"],
                  "actor": row["actor"], "file": ({"name": row["filename"],
                     "url": "/api/files/" + row["blobId"]} if row["blobId"] else None)}
                 for row in quality_rows if row["project"] == p["id"]]
+            p["qualityReviewStates"] = {}
+            for process_key in {row["stageKey"] for row in p["qualityInspections"]}:
+                process_reviews = [row for row in p["qualityInspections"] if row["stageKey"] == process_key]
+                p["qualityReviewStates"][process_key] = review_state(
+                    {n: next((row["reviewResult"] for row in process_reviews
+                              if row["reviewNo"] == n), None) for n in (1, 2, 3)})
             quality_labels = {"laser-cutting": "Laser Cutting", "bending-machine": "Bending Machine",
                               "welding-work": "Welding Work", "grinding": "Grinding",
                               "surfacing": "Surfacing", "treatment-plant": "Treatment Plant",
@@ -285,15 +298,25 @@ def projects(user):
             reviews = [e for e in events if e["fromStep"] == 5 and e["decision"] == "Client review recorded"]
             p["clientReviewRemark"] = reviews[-1]["notes"] if reviews else ""
             p["clientRounds"] = {}
+            client_results = event_review_results(list(reversed(events)),
+                                                   {decision: n + 1 for n, decision in enumerate(CLIENT_REVIEWS)})
+            p["clientReviewState"] = review_state(client_results)
             for event in events:
                 if event["fromStep"] == 5 and event["decision"] in CLIENT_REVIEWS:
                     index = CLIENT_REVIEWS.index(event["decision"]) + 1
                     matching = next((s for s in specs if s["versionNo"] == event["versionNo"]), None)
                     p["clientRounds"][str(index)] = {
                         "date": event["processDate"], "remark": event["notes"], "personIncharge": event["personIncharge"],
+                        "reviewResult": json.loads(event.get("snapshot") or "{}").get("reviewResult"),
                         "specification": ({"name": matching["filename"],
                                            "url": "/api/files/" + matching["blobId"]} if matching else None)}
             p["designReviews"] = []
+            design_events = [event for event in events
+                             if re.fullmatch(r"Design client review ([123])", event["decision"])]
+            design_results = event_review_results(list(reversed(design_events)), {
+                event["decision"]: int(re.fullmatch(r"Design client review ([123])", event["decision"]).group(1))
+                for event in design_events})
+            p["designReviewState"] = review_state(design_results)
             for event in events:
                 match = re.fullmatch(r"Design client review ([123])", event["decision"])
                 if not match:
@@ -304,6 +327,7 @@ def projects(user):
                 p["designReviews"].append({
                     "review": int(match.group(1)), "date": event["processDate"],
                     "notes": event["notes"], "personIncharge": event["personIncharge"],
+                    "reviewResult": json.loads(event.get("snapshot") or "{}").get("reviewResult"),
                     "files": {str(f["kind"]): {"name": f["filename"], "rev": f["rev"],
                               "url": "/api/files/" + f["blobId"]} for f in review_files},
                 })
@@ -424,14 +448,19 @@ def save(user, form):
     back = value(form, "back") == "1"
     check(not back or n in (2, 3))
     next_step, decision = (1, "Changes requested") if back else (5 if n == 3 else n + 1, DECISIONS[n])
+    client_review_result = None
     if n == 5:
+        client_review_result = value(form, "reviewResult", 16, True)
+        check(client_review_result in ("Approved", "Failed"), "Choose Approved or Failed")
         with store.transaction() as q:
-            completed = {e["decision"] for e in q(
-                "SELECT decision FROM Events WHERE project=@id AND fromStep=5", {"id": project_id})}
-        pending = next((i for i, label in enumerate(CLIENT_REVIEWS) if label not in completed), None)
-        check(pending is not None, "Client reviews already completed", 409)
-        decision = CLIENT_REVIEWS[pending]
-        next_step = 6 if pending == 2 else 5
+            review_events = q("SELECT decision,snapshot FROM Events WHERE project=@id AND fromStep=5 "
+                              "ORDER BY versionNo DESC", {"id": project_id})
+        state = review_state(event_review_results(review_events,
+                          {label: number + 1 for number, label in enumerate(CLIENT_REVIEWS)}))
+        pending = state["activeReview"]
+        check(pending is not None, "Client review chain is already approved or on hold", 409)
+        decision = CLIENT_REVIEWS[pending - 1]
+        next_step = 6 if client_review_result == "Approved" else 5
     if n == 6:
         decision = FINAL_ACTIONS[action][1]
         next_step = 7 if action == "md" else 6
@@ -561,7 +590,8 @@ def save(user, form):
                                "costingIncharge": costing_incharge, "orderClass": order_class,
                                "job": job, "changeText": change, "impact": impact,
                                "amount": str(amount) if amount is not None else None, "materials": materials,
-                               "files": [f["blobId"] for f in files]}, ensure_ascii=False)
+                               "files": [f["blobId"] for f in files],
+                               "reviewResult": client_review_result if n == 5 else None}, ensure_ascii=False)
         q("INSERT INTO Events(project,versionNo,actor,actedAs,fromStep,toStep,decision,notes,created,snapshot,processDate,personIncharge) "
           "VALUES (@id,@versionNo,@actor,@role,@n,@next,@decision,@notes,@updated,@snapshot,@date,@person)",
           {"id": project_id, "versionNo": new_version, "actor": user["id"], "role": role, "n": n,

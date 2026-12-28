@@ -54,7 +54,8 @@ CREATE TABLE QualityInspections (
  stageKey varchar(32) NOT NULL CHECK(stageKey IN ('laser-cutting','bending-machine','welding-work',
  'grinding','surfacing','treatment-plant','paint-shop','assembly','filter','bush','wiring',
  'full-body-assembly')),
- reviewNo int NOT NULL CHECK(reviewNo BETWEEN 1 AND 3), processDate varchar(10) NOT NULL,
+ reviewNo int NOT NULL CHECK(reviewNo BETWEEN 1 AND 3),
+ reviewResult nvarchar(16) CHECK(reviewResult IN ('Approved','Failed')), processDate varchar(10) NOT NULL,
  inspectionTime varchar(5) NOT NULL, inspectionIncharge nvarchar(150) NOT NULL,
  blobId varchar(40) UNIQUE, filename nvarchar(240), bytes int, sha256 varchar(64),
  created varchar(32) NOT NULL, actor varchar(64) NOT NULL
