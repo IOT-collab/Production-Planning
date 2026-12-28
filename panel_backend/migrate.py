@@ -1,7 +1,7 @@
 """Initialize or upgrade the ERP database. Run explicitly before cloud startup."""
 import json
 
-from .store import (BASE, CAPACITY_SETTINGS_DDL, DIRECT_DESIGNS_DDL, DISTRIBUTION_DDL,
+from .store import (BASE, CAPACITY_SETTINGS_DDL, CLIENT_CERTIFICATION_DDL, DIRECT_DESIGNS_DDL, DISTRIBUTION_DDL,
                     PRODUCTION_UPDATE_DDL, QUALITY_INSPECTION_DDL, SUPPLY_DDL, store)
 
 
@@ -60,6 +60,8 @@ def migrate():
             cursor.execute(CAPACITY_SETTINGS_DDL)
         if cursor.execute("SELECT OBJECT_ID('dbo.QualityInspections', 'U')").fetchone()[0] is None:
             cursor.execute(QUALITY_INSPECTION_DDL)
+        if cursor.execute("SELECT OBJECT_ID('dbo.ClientCertifications', 'U')").fetchone()[0] is None:
+            cursor.execute(CLIENT_CERTIFICATION_DDL)
         if cursor.execute("SELECT COL_LENGTH('dbo.QualityInspections', 'reviewResult')").fetchone()[0] is None:
             cursor.execute("ALTER TABLE dbo.QualityInspections ADD reviewResult nvarchar(16) NULL "
                            "CONSTRAINT CK_QualityInspections_reviewResult "

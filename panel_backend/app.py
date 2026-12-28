@@ -20,6 +20,7 @@ from .design_reviews import save_design_review
 from .design_distribution import direct_distributions, save_direct_distribution, save_distribution
 from .capacity import get_capacity, save_capacity
 from .quality import save_inspection
+from .client_certification import save_certification
 from .timing import classify
 from .production import save_daily_update
 from .workflow import now
@@ -231,6 +232,13 @@ async def post_quality_inspection(request: Request):
     user = await run_in_threadpool(employee, request)
     form = await read_form(request)
     return await run_in_threadpool(save_inspection, user, form)
+
+
+@app.post("/api/client-certifications")
+async def post_client_certification(request: Request):
+    user = await run_in_threadpool(employee, request)
+    form = await read_form(request)
+    return await run_in_threadpool(save_certification, user, form)
 
 
 @app.get("/api/incoming-orders")

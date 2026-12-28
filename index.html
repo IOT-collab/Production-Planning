@@ -64,8 +64,9 @@ function inventoryList(){
 }
 
 const demoBoard=false;const localBoard=false
-const boardPages=['Dashboard','Enquiries','PO Creation','Design','BOM - Purchase Department','Inventory','Design Distribution','Production','Quality Inspection','Schedule','Capacity','Dispatch']
-const tabLabels={'Dashboard':'Command Center','Enquiries':'Project Intake','PO Creation':'Order Gateway','Design':'Design Forge','BOM - Purchase Department':'Material Hub','Inventory':'Stock Control','Design Distribution':'Drawing Release','Production':'Shopfloor Flow','Quality Inspection':'Quality Gate','Schedule':'Delivery Roadmap','Capacity':'Resource Pulse','Dispatch':'Dispatch Control'}
+const boardPages=['Dashboard','Enquiries','PO Creation','Design','BOM - Purchase Department','Inventory','Design Distribution','Drawing Certification from Client','Production','Quality Inspection','Schedule','Capacity','Dispatch']
+const tabLabels={'Dashboard':'Command Center','Enquiries':'Project Intake','PO Creation':'Order Gateway','Design':'Design Forge','BOM - Purchase Department':'Material Hub','Inventory':'Stock Control','Design Distribution':'Drawing Release','Drawing Certification from Client':'Drawing Certification from Client','Production':'Shopfloor Flow','Quality Inspection':'Quality Gate','Schedule':'Delivery Roadmap','Capacity':'Client Inspection','Dispatch':'Dispatch Control'}
+let certificationSelected=''
 const phases=['Enquiry','Technical specification','Plant Head review','MD Sir review',null,'Client review','Final proposal','Client Confirmation','Client diagram review','Design revision','Electrical design','Mechanical design',...['Fabrication','Powder coating','Busbar','Assembly','Wiring','Testing / FAT','Packing & dispatch'],'Dispatched']
 const boardDate=n=>new Date(Date.now()+19800000+n*86400000).toISOString().slice(0,10)
 const money=v=>Number(v).toLocaleString('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0})
@@ -340,6 +341,82 @@ async function qualityInspectionView(selectedId=''){
  }catch(err){if(root.isConnected)root.textContent=err.message}
 }
 
+function certificationStatus(state={}){
+ if(state.approvedAt)return 'Approved at Review '+state.approvedAt+' · later reviews skipped'
+ if(state.onHold)return 'On hold · Review 3 failed'
+ return 'Awaiting client Review '+(state.activeReview||1)
+}
+
+function certificationReviewRows(project){
+ const state=project.clientCertificationState||{activeReview:1}
+ const records=project.clientCertifications||[]
+ return [1,2,3].map(n=>{
+  const record=records.find(item=>Number(item.reviewNo)===n)
+  const active=state.activeReview===n
+  let status=record?record.reviewResult:active?'Ready for review':state.approvedAt&&n>state.approvedAt?'Skipped after approval':state.onHold?'On hold':'Opens after prior review fails'
+  const detail=record?'<div>'+esc(record.processDate)+' · '+esc(record.processTime)+' · '+esc(record.personIncharge)+'</div>'+(record.file?'<a href="'+esc(record.file.url)+'">'+esc(record.file.name)+'</a>':''):'<small>'+status+'</small>'
+  return '<article class=sheet style="margin:10px 0;padding:12px"><div class="flex between"><h3>Review '+n+'</h3><em class="'+(record?.reviewResult==='Approved'?'good':record?.reviewResult==='Failed'?'bad':active?'blue':'')+'">'+esc(status)+'</em></div>'+detail+'</article>'
+ }).join('')
+}
+
+async function clientCertificationView(){
+ const main=document.querySelector('main.plannerWrap')
+ main.innerHTML='<style>'+boardCSS+'</style><div id=board>Loading client drawing certification…</div>'
+ const root=$('board')
+ try{
+  const response=await fetch('/api/projects');if(!response.ok)throw Error('Cannot load certification projects')
+  const projects=(await response.json()).filter(project=>project.step>=10)
+  if(!root.isConnected)return
+  root.innerHTML='<div class="flex between"><div><h2>Drawing Certification from Client</h2><small>Record the client result, process date/time, responsible person, and drawing file for each review.</small></div><button id=openClientInspection>Client Inspection overview</button></div>'+
+   (projects.length?'<div class="sheet pad"><label>Select project<select id=certificationProject></select></label></div><div id=certificationDetail></div>':'<div class=sheet pad><p>No projects are ready yet. Drawing certification opens after Electrical Design is prepared.</p></div>')
+  if(!projects.length)return
+  $('certificationProject').innerHTML=projects.map(project=>'<option value="'+esc(project.id)+'">'+esc(project.job||project.id)+' · '+esc(project.customer)+' · '+esc(project.panel)+'</option>').join('')
+  $('certificationProject').value=projects.some(project=>project.id===certificationSelected)?certificationSelected:projects[0].id
+  const draw=()=>{
+   const project=projects.find(item=>item.id===$('certificationProject').value)
+   certificationSelected=project.id
+   const state=project.clientCertificationState||{activeReview:1}
+   const active=state.activeReview
+   $('certificationDetail').innerHTML='<div class="sheet pad"><div class="flex between"><h3>'+esc(project.job||project.id)+' · '+esc(project.customer)+'</h3><em class="'+(state.approvedAt?'good':state.onHold?'hold':'blue')+'">'+certificationStatus(state)+'</em></div>'+certificationReviewRows(project)+
+    (active?'<h3>Record Review '+active+'</h3><form id=certificationForm><div class=ordergrid><label>Review result<select name=reviewResult required><option value="">Choose result</option><option>Approved</option><option>Failed</option></select></label><label>Process date<input type=date name=processDate value="'+boardDate(0)+'" required></label><label>Process time<input type=time name=processTime value="'+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'})+'" required></label><label>Client / in-charge name<input name=personIncharge maxlength=150 required></label><label class=wide>Upload drawing / certification<input type=file name=certificationFile accept=".pdf,.dwg,.dxf,.png,.jpg,.jpeg"></label></div><small>Upload is optional · PDF, DWG, DXF or image · maximum 10 MB. Approval closes this chain; failure opens the next review.</small><button class=primary>Save Review '+active+'</button></form>':'<p><em class="'+(state.onHold?'hold':'good')+'">'+(state.onHold?'All three reviews failed; certification is on hold.':'Client approval is recorded. Reviews after Review '+state.approvedAt+' are skipped.')+'</em></p>')+'</div>'
+   const form=$('certificationForm')
+   if(form)form.onsubmit=async event=>{
+    event.preventDefault();const submit=event.submitter;submit.disabled=true
+    const data=new FormData(form);data.set('id',project.id);data.set('versionNo',project.versionNo);data.set('reviewNo',active)
+    try{
+     const saved=await fetch('/api/client-certifications',{method:'POST',headers:{'X-Vertex':'1'},body:data})
+     if(!saved.ok)throw Error((await saved.json()).error||'Unable to save certification review')
+     await clientCertificationView()
+    }catch(error){alert(error.message);submit.disabled=false}
+   }
+  }
+  $('certificationProject').onchange=draw
+  $('openClientInspection').onclick=()=>go('Capacity')
+  draw()
+ }catch(error){if(root.isConnected)root.textContent=error.message}
+}
+
+async function clientInspectionView(){
+ const main=document.querySelector('main.plannerWrap')
+ main.innerHTML='<style>'+boardCSS+'</style><div id=board>Loading client inspection…</div>'
+ const root=$('board')
+ try{
+  const response=await fetch('/api/projects');if(!response.ok)throw Error('Cannot load client inspection records')
+  const projects=(await response.json()).filter(project=>project.step>=10)
+  if(!root.isConnected)return
+  root.innerHTML='<div class="flex between"><div><h2>Client Inspection</h2><small>Drawing certification status and latest client review update.</small></div><button id=openCertification class=primary>Open Drawing Certification</button></div>'+
+   table(['Job / project','Client','Panel','Certification status','Latest process date/time','Client / in-charge','Drawing','Action'],projects.map(project=>{
+    const state=project.clientCertificationState||{activeReview:1},latest=(project.clientCertifications||[])[0]
+    const file=latest?.file?'<a href="'+esc(latest.file.url)+'">'+esc(latest.file.name)+'</a>':'—'
+    return row([esc(project.job||project.id),esc(project.customer),esc(project.panel),esc(certificationStatus(state)),latest?esc(latest.processDate+' · '+latest.processTime):'—',esc(latest?.personIncharge||'—'),file,'<button data-client-cert="'+esc(project.id)+'">Open</button>'])
+   }))+(projects.length?'':'<div class="sheet pad">No projects have reached Drawing Certification yet.</div>')
+  $('openCertification').onclick=()=>go('Drawing Certification from Client')
+  root.querySelectorAll('[data-client-cert]').forEach(button=>button.onclick=()=>{
+   certificationSelected=button.dataset.clientCert;go('Drawing Certification from Client')
+  })
+ }catch(error){if(root.isConnected)root.textContent=error.message}
+}
+
 async function productionView(selectedId=''){
  const main=document.querySelector('main.plannerWrap')
  main.innerHTML='<style>'+boardCSS+'#productionView .processGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:10px}#productionView .processCard{border:1px solid var(--line);padding:12px}#productionView .updateRow{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}#productionView .updatePhoto{display:inline-block;margin-top:5px}@media(max-width:700px){#productionView .processGrid{grid-template-columns:1fr}}</style><div id=board>Loading production updates…</div>'
@@ -506,7 +583,7 @@ async function board(view,prior={}){
  const dueChart=dueWeeks.map(x=>'<div class=due-week><div class=due-bars><div class=due-bar-col><b>'+x.due+'</b><i class=due-bar style="height:'+(x.due?Math.max(7,Math.round(x.due/peak*72)):2)+'px;background:#3576ad" title="'+x.due+' orders due"></i></div><div class=due-bar-col><b>'+x.finish+'</b><i class=due-bar style="height:'+(x.finish?Math.max(7,Math.round(x.finish/peak*72)):2)+'px;background:#238679" title="'+x.finish+' forecast finishes"></i></div></div><small class=due-week-label>'+x.label+'</small>'+(x.late?'<small class="due-week-label risk">'+x.late+' forecast late</small>':'')+'</div>').join('')
  const overdueCount=activeOrders.filter(o=>o.plan.due&&o.plan.due<chartToday).length,noDueCount=activeOrders.filter(o=>!o.plan.due).length,lateForecastCount=activeOrders.filter(o=>{const finish=forecastById.get(o.id);return finish&&o.plan.due&&finish>o.plan.due}).length
  html+='<div class=dashboard-insights><article><h3>Process funnel</h3><div class=hint>Orders that have reached each workflow milestone.</div><div class=funnel-list>'+funnelHTML+'</div><div class=funnel-note>Stage not recorded: <b>'+unknownStageCount+'</b> · Funnel uses '+knownStages.length+' orders with a recorded stage.</div></article><article><h3>Due date &amp; forecast · 4 weeks</h3><div class=hint>Customer due dates compared with estimated production finish.</div><div class=due-legend><span><i class=due-dot style="background:#3576ad"></i>Due date</span><span><i class=due-dot style="background:#238679"></i>Forecast finish</span></div><div class=due-grid>'+dueChart+'</div><div class=due-summary>'+(overdueCount?'<span class=risk>'+overdueCount+' overdue</span> · ':'')+lateForecastCount+' forecast beyond due date · '+noDueCount+' active orders without a due date</div></article></div>'
- html+='<div class=alerts><article><h3>Needs attention</h3><div class="flex strip">'+['Overdue','Forecast late','Material shortage','Check stock'].map(k=>button(k,k+' · '+count(k))).join('')+'<button data-page="Materials & POs">Pending supplier POs · '+supplyOrders.filter(v=>v.remaining>0).length+' ↗</button></div></article><article><div class="flex between"><h3>Load · 4 weeks</h3><button data-page="Capacity">Capacity ↗</button></div><small>'+(loads[high]?stations[high]+' · highest load '+loads[high]+'%':'No scheduled work')+'</small><div class=flex>'+loads.map((v,i)=>'<div title="'+stations[i]+'" style="flex:1">'+rail(v,colors[i])+'<small>'+codes[i]+' '+v+'%</small></div>').join('')+'</div></article></div>'
+ html+='<div class=alerts><article><h3>Needs attention</h3><div class="flex strip">'+['Overdue','Forecast late','Material shortage','Check stock'].map(k=>button(k,k+' · '+count(k))).join('')+'<button data-page="Materials & POs">Pending supplier POs · '+supplyOrders.filter(v=>v.remaining>0).length+' ↗</button></div></article><article><div class="flex between"><h3>Load · 4 weeks</h3><button data-page="Capacity">Client Inspection ↗</button></div><small>'+(loads[high]?stations[high]+' · highest load '+loads[high]+'%':'No scheduled work')+'</small><div class=flex>'+loads.map((v,i)=>'<div title="'+stations[i]+'" style="flex:1">'+rail(v,colors[i])+'<small>'+codes[i]+' '+v+'%</small></div>').join('')+'</div></article></div>'
  }
  const total=rows.reduce((sum,o)=>sum+(o.plan.po?o.plan.value||0:0),0)
  const title=current==='All'?(view==='Activity'?'Project history':view==='Materials & POs'?'Customer orders':'Order register'):current.replace('group ','')
@@ -1216,8 +1293,10 @@ if(tab==='Dashboard'&&localBoard&&!demoBoard&&location.port==='8920')return clas
  if(tab==='PO Creation')return poCreation()
  if(tab==='BOM - Purchase Department')return bomView()
  if(tab==='Design Distribution')return designDistribution()
+ if(tab==='Drawing Certification from Client')return clientCertificationView()
  if(tab==='Production')return productionView()
  if(tab==='Quality Inspection')return qualityInspectionView()
+ if(tab==='Capacity')return clientInspectionView()
 if(tab==='Team inbox'){
  if(demoRelease){demoRelease=false;list();return}
  workflowPackets=[];list()
@@ -1921,7 +2000,7 @@ const forecastRows=js=>table(['Order','Current stage','Owner','Due','Forecast','
 if(tab==='Dashboard'){
 const groups={'On time':j=>j.finish&&!j.late&&!j.warnings.length,'At risk':j=>j.late||j.warnings.length,'Shortages':j=>j.short}
 summary.innerHTML=cards([['Open orders',jobs.length,"go('Sales orders','Active orders')"],...Object.entries(groups).map(([k,f])=>[k,jobs.filter(f).length,"go('Dashboard','"+k+"')"])])+
-'<div class=split><div class="box pad"><div class=row><h2>Work in progress</h2>'+btn('Schedule',"go('Schedule')")+'</div>'+s.roles.slice(2,14).map((name,k)=>{const a=jobs.filter(j=>j.o.step===k);return a.length?'<div class=station><span>'+name+'</span><div>'+a.map(j=>btn(j.o.id,'detail('+j.i+')')).join(' ')+'</div></div>':''}).join('')+'</div><div class="box pad"><div class=row><h2>Load · next 24 working days</h2>'+btn('Capacity',"go('Capacity')")+'</div>'+stations.map((name,k)=>'<div class=meter>'+name+bar(utilization(k),colors[k])+'<b>'+utilization(k)+'%</b></div>').join('')+'</div></div>'
+'<div class=split><div class="box pad"><div class=row><h2>Work in progress</h2>'+btn('Schedule',"go('Schedule')")+'</div>'+s.roles.slice(2,14).map((name,k)=>{const a=jobs.filter(j=>j.o.step===k);return a.length?'<div class=station><span>'+name+'</span><div>'+a.map(j=>btn(j.o.id,'detail('+j.i+')')).join(' ')+'</div></div>':''}).join('')+'</div><div class="box pad"><div class=row><h2>Load · next 24 working days</h2>'+btn('Client Inspection',"go('Capacity')")+'</div>'+stations.map((name,k)=>'<div class=meter>'+name+bar(utilization(k),colors[k])+'<b>'+utilization(k)+'%</b></div>').join('')+'</div></div>'
 title.innerHTML=filter?filter+' '+btn('Clear',"go('Dashboard')"):'Delivery outlook'
 grid.innerHTML=forecastRows(jobs.filter(j=>match(j)&&(!filter||groups[filter](j))).sort((a,b)=>a.o.due.localeCompare(b.o.due)))
 more.innerHTML=assumptions

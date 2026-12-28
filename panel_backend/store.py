@@ -61,6 +61,16 @@ QUALITY_INSPECTION_DDL = """CREATE TABLE QualityInspections (
  blobId varchar(40) UNIQUE, filename nvarchar(240), bytes int, sha256 varchar(64),
  created varchar(32) NOT NULL, actor varchar(64) NOT NULL
 );"""
+CLIENT_CERTIFICATION_DDL = """CREATE TABLE ClientCertifications (
+ certificationId varchar(40) PRIMARY KEY, project varchar(48) NOT NULL REFERENCES Projects(id),
+ reviewNo int NOT NULL CHECK(reviewNo BETWEEN 1 AND 3),
+ reviewResult nvarchar(16) NOT NULL CHECK(reviewResult IN ('Approved','Failed')),
+ processDate varchar(10) NOT NULL, processTime varchar(5) NOT NULL,
+ personIncharge nvarchar(150) NOT NULL, blobId varchar(40) UNIQUE,
+ filename nvarchar(240), bytes int, sha256 varchar(64),
+ created varchar(32) NOT NULL, actor varchar(64) NOT NULL,
+ UNIQUE(project,reviewNo)
+);"""
 
 
 class Store:
@@ -143,6 +153,7 @@ class Store:
             conn.execute(PRODUCTION_UPDATE_DDL.replace("CREATE TABLE", "CREATE TABLE IF NOT EXISTS"))
             conn.execute(CAPACITY_SETTINGS_DDL.replace("CREATE TABLE", "CREATE TABLE IF NOT EXISTS"))
             conn.execute(QUALITY_INSPECTION_DDL.replace("CREATE TABLE", "CREATE TABLE IF NOT EXISTS"))
+            conn.execute(CLIENT_CERTIFICATION_DDL.replace("CREATE TABLE", "CREATE TABLE IF NOT EXISTS"))
             quality_columns = {r["name"] for r in conn.execute("PRAGMA table_info(QualityInspections)")}
             if "reviewResult" not in quality_columns:
                 conn.execute("ALTER TABLE QualityInspections ADD reviewResult nvarchar(16)")

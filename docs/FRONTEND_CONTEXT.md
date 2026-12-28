@@ -84,11 +84,12 @@ The current primary navigation order in `boardPages` is:
 5. **BOM - Purchase Department** — project BOM register, material rows, purchaser name, process date and optional `.xlsx` / `.csv` upload.
 6. **Inventory** — the 5,450-item stock list, client-side search and 50-row pagination. Quantity can be blank if no stock quantity has been recorded.
 7. **Design Distribution** — Mechanical Design Copy and Assembly Design Copy, each with in-charge, process date and file upload; includes a direct “Add New Company Design” path.
-8. **Production** — daily update register for Laser Cutting, Bending Machine, Welding Work, Grinding, Surfacing, Treatment Plant, Paint Shop, Assembly, Filter, Bush, Wiring and Full Body Assembly.
-9. **Quality Inspection** — the same 12 production stages, each with Review 1/2/3, process date, inspection time, inspection in-charge and optional inspection file.
-10. **Schedule** — date-based production forecast and order schedule.
-11. **Capacity** — crew settings / capacity forecast and night-shift scenario calculations in the browser UI.
-12. **Dispatch** — dispatch-facing workflow view.
+8. **Drawing Certification from Client** — separate client drawing review chain with Review 1/2/3, Approved/Failed outcome, process date/time, client/in-charge name and optional drawing/certification upload. Approval closes later rounds; failure opens the next round.
+9. **Production** — daily update register for Laser Cutting, Bending Machine, Welding Work, Grinding, Surfacing, Treatment Plant, Paint Shop, Assembly, Filter, Bush, Wiring and Full Body Assembly.
+10. **Quality Inspection** — the same 12 production stages, each with Review 1/2/3, process date, inspection time, inspection in-charge and optional inspection file.
+11. **Schedule** — date-based production forecast and order schedule.
+12. **Client Inspection** — overview of drawing certification status, latest review date/time and in-charge; replaces the former Resource Pulse tab label/view.
+13. **Dispatch** — dispatch-facing workflow view.
 
 The removed Materials & POs, Activity, and Setup tabs are not in the current `boardPages` list. Some legacy functions and code paths for these concepts remain in `index.html`; treat them as legacy until explicitly reconnected. The backend still has supplier PO / receipt API functions.
 
@@ -101,8 +102,9 @@ The removed Materials & POs, Activity, and Setup tabs are not in the current `bo
 - BOM: add/remove material rows; search project/client/material; attach the optional BOM spreadsheet.
 - Production: attach a required daily photo and record date, worker, supervisor, completed quantity, downtime and reason.
 - Quality: record review number, stage, process date/time and in-charge; inspection attachment is optional.
+- Drawing Certification from Client: record only the active review round, its Approved/Failed result, local process date/time, client/in-charge name and optional PDF/DWG/DXF/image file. The Client Inspection tab summarizes the saved round state and opens the certification workflow.
 - Design distribution: project-linked or direct company entry; separate Mechanical and Assembly file copies.
-- Schedule/Capacity: capacity uses seven station keys; forecast/scenario math is calculated in frontend JavaScript, with saved crew values read/written through `/api/capacity`.
+- Schedule: capacity forecast and night-shift scenario math are calculated in frontend JavaScript, with saved crew values read/written through `/api/capacity`; the former Capacity navigation key now renders the Client Inspection overview.
 
 ### Implemented vs partial vs pending
 
@@ -165,6 +167,7 @@ There are no TypeScript interfaces or frontend model files. Browser data is plai
 | Design distribution | `id` or `entryId`; for new direct entries `customer`, `panel`; `copyType`; `personIncharge`; `processDate`; required `designFile`; project flow also `versionNo`. | `copyType`: mechanical or assembly. In-charge max 150; file max 10 MB, PDF/DWG/DXF/PNG/JPG/JPEG/XLSX. |
 | Production daily update | `id`, `stageKey`, `processDate`, `workerName`, `supervisorName`, `completedQty`, `downtimeHours`, `delayReason`, required `processPhoto`. | Worker and supervisor required; quantity 0–10,000; downtime 0–24; delay reason max 1,000; photo JPG/PNG/WEBP max 10 MB. Stage is one of the 12 production keys. |
 | Quality inspection | `id`, `stageKey`, `reviewNo` 1/2/3, required `reviewResult` (`Approved` / `Failed`), `processDate`, `inspectionTime` HH:MM, `inspectionIncharge`, optional `inspectionFile`. | Each production process has an independent review chain. Only the active review is accepted; approval closes that process's chain, a failure opens the next review, and Review 3 failure leaves the process on hold. Inspection is accepted after project workflow reaches release/production step. File max 10 MB and PDF/image/spreadsheet/Word/DWG/DXF. |
+| Client drawing certification | `id`, `versionNo`, `reviewNo` 1/2/3, required `reviewResult` (`Approved` / `Failed`), `processDate`, `processTime` HH:MM, `personIncharge`, optional `certificationFile`. | Available from stored project step 10 onward. Only the active review can be recorded; approval closes the chain and skips later rounds, failure opens the next, and Review 3 failure leaves it on hold. File max 10 MB and PDF/DWG/DXF/PNG/JPG/JPEG. |
 | Capacity | JSON `stations`: exactly seven `{stationKey, crew}` entries. | Admin only; station keys SMF, PC, BB, ASM, WIR, TST, DSP; crew integer 0–99. UI config includes 8 shift hours and 85% efficiency defaults; backend response provides those constants. |
 | Supplier PO / receipt | `action`, `po`, `qty`; on buy also `itemCode`, `vendor`, `eta`. | Purchase/Stores/Admin role; positive quantity; buy needs a known item code, vendor, ISO ETA; receipt cannot exceed remaining supplier quantity. |
 
@@ -197,10 +200,11 @@ Primary frontend integration is inline in `index.html`: pages call `fetch()` dir
 | `DirectDesignEntries`, `DirectDesignCopies` | Standalone customer/panel design distribution and its revisioned file copies. |
 | `ProductionUpdates` | Daily process, worker/supervisor, quantity/downtime/reason and photo metadata. |
 | `QualityInspections` | Project/process/review/result/date/time/in-charge and optional attachment metadata. `reviewResult` is nullable for older records; existing rows are treated as the active round until an outcome is saved. |
+| `ClientCertifications` | Project/client drawing review number/result/date/time/in-charge and optional attachment metadata; unique per project and review round. |
 | `CapacitySettings` | Station key and crew count. |
 | `UserRoles` | Azure/App Service principal ID to role-name mapping. |
 
-Expected relationships: `Projects` 1-to-many `Materials`, `Documents`, `Specifications`, `Events`, `ProductionUpdates`, `QualityInspections`, and `DesignDistributions`; `Projects` 0/1-to-1 `IncomingOrders` by unique nullable project reference; `Deliveries` refers to project plus a document revision; `SupplyOrders.itemCode` refers to `Inventory.itemCode`; direct design entries 1-to-many direct design copies. SQL definitions are in the root `.sql` files and DDL constants in `store.py`.
+Expected relationships: `Projects` 1-to-many `Materials`, `Documents`, `Specifications`, `Events`, `ProductionUpdates`, `QualityInspections`, `ClientCertifications`, and `DesignDistributions`; `Projects` 0/1-to-1 `IncomingOrders` by unique nullable project reference; `Deliveries` refers to project plus a document revision; `SupplyOrders.itemCode` refers to `Inventory.itemCode`; direct design entries 1-to-many direct design copies. SQL definitions are in the root `.sql` files and DDL constants in `store.py`.
 
 ### Proposed database requirements (not finalized architecture)
 
@@ -403,3 +407,12 @@ Known operational limitation: opening `index.html` directly with a `file://` URL
 - **API contract file:** not changed.
 - **Application behavior / data / workflow:** unchanged.
 - **Checks:** documentation-only update; no application tests, browser checks, migration, or deployment run.
+
+### 2026-12-28 — Client drawing certification and inspection overview
+
+- **Files modified:** `index.html`, `panel_backend/app.py`, `panel_backend/client_certification.py`, `panel_backend/workflow.py`, `panel_backend/store.py`, `panel_backend/migrate.py`, `schema.sql`, `docs/API_CONTRACT.md`, and `docs/FRONTEND_CONTEXT.md`.
+- **Frontend:** added Drawing Certification from Client after Drawing Release. It displays the 3-round client review chain and records active-round result, process date/time, in-charge name and optional drawing/certification file. Replaced the Resource Pulse navigation view with Client Inspection, an overview of the latest certification state and a route back into the review form. Updated the Dashboard shortcut label.
+- **API/data/workflow:** added multipart `POST /api/client-certifications`; `/api/projects` now returns `clientCertifications` and derived `clientCertificationState`. Added `ClientCertifications` rows and initialization for SQLite and Azure SQL. Files use the configured local/Azure Blob store. Approval at any round ends the chain; failure opens the next round; Review 3 failure puts it on hold. Only the active review is accepted, and writes use optimistic project version checks. The chain does not change the main project workflow step.
+- **Breaking changes:** no existing API route or field changed. The former Resource Pulse tab slot now renders the requested Client Inspection overview. The `/api/capacity` route remains in the backend and capacity calculations remain available to existing planner logic.
+- **Checks:** Python `py_compile` passed for `app.py`, `client_certification.py`, `workflow.py`, `store.py`, and `migrate.py`. Node parsed the page's inline script. `git diff --check` passed. No application tests, browser/API integration, database migration, or deployment was run.
+- **Git:** publish to `backend-handover`; leave the separate `backend-dev` branch untouched.

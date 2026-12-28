@@ -137,6 +137,9 @@ def projects(user):
         quality_rows = q("SELECT inspectionId,project,stageKey,reviewNo,reviewResult,processDate,inspectionTime,"
                          "inspectionIncharge,blobId,filename,created,actor FROM QualityInspections "
                          "ORDER BY created DESC")
+        certification_rows = q("SELECT certificationId,project,reviewNo,reviewResult,processDate,processTime,"
+                               "personIncharge,blobId,filename,created,actor FROM ClientCertifications "
+                               "ORDER BY created DESC")
         manage_distribution = any(permitted(user, role)
                                   for role in ("Design", "Sales", "MD", "PlantHead"))
         mechanical_ids = {row["project"] for row in distribution_rows
@@ -233,6 +236,26 @@ def projects(user):
                 p["qualityReviewStates"][process_key] = review_state(
                     {n: next((row["reviewResult"] for row in process_reviews
                               if row["reviewNo"] == n), None) for n in (1, 2, 3)})
+            p["clientCertifications"] = [
+                {"id": row["certificationId"], "reviewNo": row["reviewNo"],
+                 "reviewResult": row["reviewResult"], "processDate": row["processDate"],
+                 "processTime": row["processTime"], "personIncharge": row["personIncharge"],
+                 "created": row["created"], "actor": row["actor"],
+                 "file": ({"name": row["filename"], "url": "/api/files/" + row["blobId"]}
+                          if row["blobId"] else None)}
+                for row in certification_rows if row["project"] == p["id"]]
+            p["clientCertificationState"] = review_state({
+                n: next((row["reviewResult"] for row in p["clientCertifications"]
+                         if row["reviewNo"] == n), None) for n in (1, 2, 3)})
+            for certification in p["clientCertifications"]:
+                if certification["file"]:
+                    p["documentHistory"].append({
+                        "category": "Client drawing certification · Review " + str(certification["reviewNo"]),
+                        "rev": None, "versionNo": None, "name": certification["file"]["name"],
+                        "processDate": certification["processDate"], "created": certification["created"],
+                        "personIncharge": certification["personIncharge"],
+                        "url": certification["file"]["url"],
+                    })
             quality_labels = {"laser-cutting": "Laser Cutting", "bending-machine": "Bending Machine",
                               "welding-work": "Welding Work", "grinding": "Grinding",
                               "surfacing": "Surfacing", "treatment-plant": "Treatment Plant",
@@ -399,6 +422,12 @@ def download(user, blob_id):
                                                              "Design", "MD", "Sales"))
                 check(access, "File unavailable", 404)
                 return inspection["filename"], store.get(blob_id)
+            certifications = q("SELECT c.*,p.step FROM ClientCertifications c JOIN Projects p "
+                               "ON p.id=c.project WHERE c.blobId=@blobId", {"blobId": blob_id})
+            if certifications:
+                certification = certifications[0]
+                check(visible(user, certification), "File unavailable", 404)
+                return certification["filename"], store.get(blob_id)
             specs = q("SELECT s.*,p.step FROM Specifications s JOIN Projects p ON p.id=s.project "
                       "WHERE s.blobId=@blobId", {"blobId": blob_id})
             check(specs and visible(user, specs[0]) and allowed(user, specs[0]) == ALL,

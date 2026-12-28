@@ -53,6 +53,7 @@ Inspected baseline: 2026-12-25. This is the contract implemented by `panel_backe
 | `GET /api/capacity` | Employee | None | `{ "shiftHours": 8, "efficiency": 85, "stations": [...] }` |
 | `POST /api/capacity` | Admin | JSON | Same capacity shape as GET after save. |
 | `POST /api/quality-inspections` | Quality, Production, Assembly, PlantHead, Design, MD or Sales (Admin bypass supported) | Multipart | `{ "id": "...", "inspectionId": "...", "stageKey": "laser-cutting", "reviewNo": 1 }` |
+| `POST /api/client-certifications` | Sales, Design, PlantHead or MD (Admin bypass supported) | Multipart | `{ "id": "...", "versionNo": n, "certificationId": "...", "reviewNo": 1, "reviewResult": "Approved", "clientCertificationState": {...} }` |
 | `GET /api/incoming-orders` | Employee | None | Array of incoming order rows. |
 | `POST /api/incoming-orders` | Sales, Finance, MD or Admin | Multipart | `{ "status": "saved" }` |
 | `POST /api/plan` | Varies by `action` | Multipart | `{ "id": "...", "goToDesign": bool }` |
@@ -100,7 +101,8 @@ Common minimal success response:
   "incoming":{"serialNo":1,"costingPerson":"Name","orderStatus":"Pending",
     "orderType":"New order","priority":"High","readyForProposal":0,"processDate":null},
   "bom":[],"files":{},"events":[],"documentHistory":[],
-  "productionUpdates":[],"qualityInspections":[],"qualityReviewStates":{},"designReviews":[],
+  "productionUpdates":[],"qualityInspections":[],"qualityReviewStates":{},"clientCertifications":[],
+  "clientCertificationState":{"activeReview":1,"approvedAt":null,"onHold":false,"failedAt":null},"designReviews":[],
   "designReviewState":{"activeReview":1,"approvedAt":null,"onHold":false,"failedAt":null},
   "clientReviewState":{"activeReview":1,"approvedAt":null,"onHold":false,"failedAt":null},
   "poReviewState":{"activeReview":1,"approvedAt":null,"onHold":false,"failedAt":null},
@@ -141,6 +143,14 @@ Fields: `id`, `stageKey`, `processDate`, `workerName`, `supervisorName`, `comple
 ### Quality inspections — `POST /api/quality-inspections`
 
 Fields: `id`, `stageKey` (same enum as production), `reviewNo` 1/2/3, required `reviewResult` (`Approved` or `Failed`), `processDate`, `inspectionTime` (24-hour HH:MM), `inspectionIncharge`, optional `inspectionFile`. Available only when the project is at stored step 12. Each production stage has its own sequential review chain: approval closes that stage's chain, failure opens the next round, and Review 3 failure leaves that stage on hold. The backend rejects non-active rounds. Attachment can be PDF, image, XLS/XLSX, DOC/DOCX, DWG or DXF, max 10 MiB. Response includes id, inspectionId, stageKey, integer reviewNo and reviewResult. Project responses include per-stage `qualityReviewStates`.
+
+### Client drawing certification — `POST /api/client-certifications`
+
+This separate client drawing-certification chain does not change the main project step. The UI makes projects available once their stored step is 10 or higher (Electrical Design prepared). A project must also pass the normal role visibility check.
+
+Multipart fields: `id`, `versionNo`, `reviewNo` (`1`, `2`, `3`), required `reviewResult` (`Approved` or `Failed`), required `processDate` (`YYYY-MM-DD`), required `processTime` (`HH:MM`, entered in the user's local time), required `personIncharge` (max 150 chars), and optional `certificationFile`. Attachments must be PDF, DWG, DXF, PNG, JPG or JPEG and no larger than 10 MiB. Each project can have one stored result per review number. Only the currently active review is accepted; approval at any round closes the chain and skips later reviews, failure opens the next round, and Review 3 failure leaves it on hold. The endpoint increments the project version and appends an event. Stale version or inactive-round writes return 409. Response includes project id, new version, certification id, round/result, and `clientCertificationState`.
+
+`GET /api/projects` adds `clientCertifications[]`, newest first. Each record has `id`, `reviewNo`, `reviewResult`, `processDate`, `processTime`, `personIncharge`, `created`, `actor`, and nullable `file: {name,url}`. `clientCertificationState` follows the shared review-state shape shown above. The Client Inspection tab is a frontend overview derived from these fields; it does not add a separate read endpoint. File URLs use the existing `GET /api/files/{blob_id}` authorization path.
 
 ### Capacity — `GET/POST /api/capacity`
 

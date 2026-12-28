@@ -60,6 +60,16 @@ CREATE TABLE QualityInspections (
  blobId varchar(40) UNIQUE, filename nvarchar(240), bytes int, sha256 varchar(64),
  created varchar(32) NOT NULL, actor varchar(64) NOT NULL
 );
+CREATE TABLE ClientCertifications (
+ certificationId varchar(40) PRIMARY KEY, project varchar(48) NOT NULL REFERENCES Projects(id),
+ reviewNo int NOT NULL CHECK(reviewNo BETWEEN 1 AND 3),
+ reviewResult nvarchar(16) NOT NULL CHECK(reviewResult IN ('Approved','Failed')),
+ processDate varchar(10) NOT NULL, processTime varchar(5) NOT NULL,
+ personIncharge nvarchar(150) NOT NULL, blobId varchar(40) UNIQUE,
+ filename nvarchar(240), bytes int, sha256 varchar(64),
+ created varchar(32) NOT NULL, actor varchar(64) NOT NULL,
+ UNIQUE(project,reviewNo)
+);
 CREATE TABLE Events (
  project varchar(48) NOT NULL REFERENCES Projects(id), versionNo int NOT NULL,
  actor varchar(64) NOT NULL, actedAs varchar(32) NOT NULL, fromStep int NOT NULL, toStep int NOT NULL,
