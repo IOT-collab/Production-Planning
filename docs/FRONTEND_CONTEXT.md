@@ -386,3 +386,11 @@ Known operational limitation: opening `index.html` directly with a `file://` URL
 - **Frontend functionality / API / data model / workflow:** documentation only; no runtime behavior or API contract changed.
 - **Checks:** confirmed GitHub heads for `backend-handover` and `backend-dev` both matched `f9ba86c` before editing. No application tests, build, browser check, migration, or deployment were run for this docs-only update.
 - **Branch sync:** the updated instructions will be pushed to both branches while they still share the same baseline; after that, the laptops can work independently.
+
+### 2026-12-28 — Main navigation labels renamed
+
+- **File changed:** `index.html`.
+- **Visible change:** Dashboard → Command Center; Enquiries → Project Intake; PO Creation → Order Gateway; Design → Design Forge; BOM - Purchase Department → Material Hub; Inventory → Stock Control; Design Distribution → Drawing Release; Production → Shopfloor Flow; Quality Inspection → Quality Gate; Schedule → Delivery Roadmap; Capacity → Resource Pulse; Dispatch → Dispatch Control.
+- **Routing/API/data/workflow:** display labels only. Existing internal tab keys, routes, API calls, database data, and workflow behavior are unchanged.
+- **Checks:** no application tests or browser checks were run for this label-only update. A Git whitespace check will be recorded with publication.
+- **Branch:** `backend-handover`; backend laptop's `backend-dev` branch remains separate.

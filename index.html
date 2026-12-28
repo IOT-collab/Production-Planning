@@ -65,6 +65,7 @@ function inventoryList(){
 
 const demoBoard=false;const localBoard=false
 const boardPages=['Dashboard','Enquiries','PO Creation','Design','BOM - Purchase Department','Inventory','Design Distribution','Production','Quality Inspection','Schedule','Capacity','Dispatch']
+const tabLabels={'Dashboard':'Command Center','Enquiries':'Project Intake','PO Creation':'Order Gateway','Design':'Design Forge','BOM - Purchase Department':'Material Hub','Inventory':'Stock Control','Design Distribution':'Drawing Release','Production':'Shopfloor Flow','Quality Inspection':'Quality Gate','Schedule':'Delivery Roadmap','Capacity':'Resource Pulse','Dispatch':'Dispatch Control'}
 const phases=['Enquiry','Technical specification','Plant Head review','MD Sir review',null,'Client review','Final proposal','Client Confirmation','Client diagram review','Design revision','Electrical design','Mechanical design',...['Fabrication','Powder coating','Busbar','Assembly','Wiring','Testing / FAT','Packing & dispatch'],'Dispatched']
 const boardDate=n=>new Date(Date.now()+19800000+n*86400000).toISOString().slice(0,10)
 const money=v=>Number(v).toLocaleString('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0})
@@ -2205,7 +2206,7 @@ const plannerShell="<title>Panel Shop Planner</title>\n<link rel=\"preconnect\" 
 function renderWorkspace(pages){
  const css=plannerShell.split('<style>')[1].split('</style>')[0]
  const links=plannerShell.slice(plannerShell.indexOf('<link'),plannerShell.indexOf('<style>'))
- const nav=pages.map(t=>'<button role="tab" aria-selected="'+(t===tab)+'" '+(t==='Design inbox'?'id="inboxButton"':'')+' onclick="go(\''+t+'\')">'+esc(t==='Sales orders'?'Orders':t)+'</button>').join('')
+ const nav=pages.map(t=>'<button role="tab" aria-selected="'+(t===tab)+'" '+(t==='Design inbox'?'id="inboxButton"':'')+' onclick="go(\''+t+'\')">'+esc(tabLabels[t]||(t==='Sales orders'?'Orders':t))+'</button>').join('')
  $('app').innerHTML=links+'<style>'+css.split('dialog{')[0].replaceAll('.wrap{','.plannerWrap{').replaceAll('.brand','.shopBrand')+`
  body{margin:8px}main.plannerWrap{margin:0 auto;padding:0 16px 48px}
  .shopBrand h1{line-height:1.45}nav.tabs{flex-wrap:wrap}nav.tabs button{border-radius:0}

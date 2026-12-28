@@ -55,3 +55,11 @@ This section records the documentation changes made for the initial frontend/bac
 - For backend-only tasks, preserve `index.html` and its existing API calls unless the user authorizes frontend changes. Treat `docs/API_CONTRACT.md` as the shared API agreement; update it and coordinate any required frontend change when a route or payload must change.
 - Update this file with a concise record of each change, including files touched, behavior or contract impact, checks and results, and commit reference when available. For frontend work, also append the required entry to `docs/FRONTEND_CONTEXT.md`; update `docs/API_CONTRACT.md` when API behavior changes.
 - After committing and pushing, report the branch, commit, changed files, and actual verification results. Do not claim a check passed if it failed or did not run.
+
+## 2026-12-28 Main navigation labels
+
+- **File changed:** `index.html`.
+- **Visible change:** main tab labels are now Command Center, Project Intake, Order Gateway, Design Forge, Material Hub, Stock Control, Drawing Release, Shopfloor Flow, Quality Gate, Delivery Roadmap, Resource Pulse, and Dispatch Control.
+- **Routing/API/data/workflow:** internal tab keys and navigation behavior were preserved; no API, database, or workflow changes.
+- **Checks:** no application tests or browser checks were run. `git diff --check` will be recorded with the publication.
+- **GitHub:** publish this update on `backend-handover`; keep `backend-dev` separate for the other laptop.
