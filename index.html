@@ -64,8 +64,8 @@ function inventoryList(){
 }
 
 const demoBoard=false;const localBoard=false
-const boardPages=['Dashboard','Enquiries','PO Creation','Design','BOM - Purchase Department','Inventory','Design Distribution','Drawing Certification from Client','Production','Quality Inspection','Schedule','Capacity','Dispatch']
-const tabLabels={'Dashboard':'Command Center','Enquiries':'Project Intake','PO Creation':'Order Gateway','Design':'Design Forge','BOM - Purchase Department':'Material Hub','Inventory':'Stock Control','Design Distribution':'Drawing Release','Drawing Certification from Client':'Drawing Certification from Client','Production':'Shopfloor Flow','Quality Inspection':'Quality Gate','Schedule':'Delivery Roadmap','Capacity':'Client Inspection','Dispatch':'Dispatch Control'}
+const boardPages=['Dashboard','Enquiries','PO Creation','Design','BOM - Purchase Department','Inventory','Design Distribution','Drawing Certification from Client','Production','Quality Inspection','Schedule','Capacity','Compliance Closure','Dispatch']
+const tabLabels={'Dashboard':'Command Center','Enquiries':'Project Intake','PO Creation':'Order Gateway','Design':'Design Forge','BOM - Purchase Department':'Material Hub','Inventory':'Stock Control','Design Distribution':'Drawing Release','Drawing Certification from Client':'Drawing Certification from Client','Production':'Shopfloor Flow','Quality Inspection':'Quality Gate','Schedule':'Delivery Roadmap','Capacity':'Client Inspection','Compliance Closure':'Compliance Closure','Dispatch':'Dispatch Control'}
 let certificationSelected=''
 const phases=['Enquiry','Technical specification','Plant Head review','MD Sir review',null,'Client review','Final proposal','Client Confirmation','Client diagram review','Design revision','Electrical design','Mechanical design',...['Fabrication','Powder coating','Busbar','Assembly','Wiring','Testing / FAT','Packing & dispatch'],'Dispatched']
 const boardDate=n=>new Date(Date.now()+19800000+n*86400000).toISOString().slice(0,10)
@@ -413,6 +413,32 @@ async function clientInspectionView(){
   $('openCertification').onclick=()=>go('Drawing Certification from Client')
   root.querySelectorAll('[data-client-cert]').forEach(button=>button.onclick=()=>{
    certificationSelected=button.dataset.clientCert;go('Drawing Certification from Client')
+  })
+ }catch(error){if(root.isConnected)root.textContent=error.message}
+}
+
+async function complianceClosureView(){
+ const main=document.querySelector('main.plannerWrap')
+ main.innerHTML='<style>'+boardCSS+'</style><div id=board>Loading compliance closure…</div>'
+ const root=$('board')
+ try{
+  const response=await fetch('/api/projects');if(!response.ok)throw Error('Cannot load compliance closure records')
+  const projects=(await response.json()).filter(project=>project.step>=10)
+  if(!root.isConnected)return
+  const stateOf=project=>project.clientCertificationState||{activeReview:1}
+  const ready=projects.filter(project=>stateOf(project).approvedAt).length
+  const onHold=projects.filter(project=>stateOf(project).onHold).length
+  const awaiting=projects.length-ready-onHold
+  root.innerHTML='<div class="flex between"><div><h2>Compliance Closure</h2><small>Closeout readiness based on the client drawing certification review.</small></div><button id=openClientInspection>Client Inspection</button></div>'+
+   '<div class=tiles><article><small>Ready for closure</small><b>'+ready+'</b></article><article><small>Awaiting client review</small><b>'+awaiting+'</b></article><article><small>Certification on hold</small><b>'+onHold+'</b></article></div>'+
+   table(['Job / project','Client','Panel','Drawing certification','Latest review date/time','In-charge','Closure readiness','Action'],projects.map(project=>{
+    const state=stateOf(project),latest=(project.clientCertifications||[])[0]
+    const status=state.approvedAt?'Ready for compliance closure':state.onHold?'On hold · Review 3 failed':'Awaiting client Review '+(state.activeReview||1)
+    return row([esc(project.job||project.id),esc(project.customer),esc(project.panel),esc(certificationStatus(state)),latest?esc(latest.processDate+' · '+latest.processTime):'—',esc(latest?.personIncharge||'—'),esc(status),'<button data-closeout-project="'+esc(project.id)+'">Client Inspection</button>'])
+   }))+(projects.length?'':'<div class="sheet pad">No projects have reached Drawing Certification yet.</div>')
+  $('openClientInspection').onclick=()=>go('Capacity')
+  root.querySelectorAll('[data-closeout-project]').forEach(button=>button.onclick=()=>{
+   certificationSelected=button.dataset.closeoutProject;go('Capacity')
   })
  }catch(error){if(root.isConnected)root.textContent=error.message}
 }
@@ -1297,6 +1323,7 @@ if(tab==='Dashboard'&&localBoard&&!demoBoard&&location.port==='8920')return clas
  if(tab==='Production')return productionView()
  if(tab==='Quality Inspection')return qualityInspectionView()
  if(tab==='Capacity')return clientInspectionView()
+ if(tab==='Compliance Closure')return complianceClosureView()
 if(tab==='Team inbox'){
  if(demoRelease){demoRelease=false;list();return}
  workflowPackets=[];list()

@@ -89,3 +89,11 @@ This section records the documentation changes made for the initial frontend/bac
 - **Breaking changes:** no existing API route or field changed. The former Resource Pulse navigation view is replaced by the requested Client Inspection overview; `/api/capacity` remains implemented for existing forecast/settings use.
 - **Checks:** Python `py_compile` passed for `app.py`, `client_certification.py`, `workflow.py`, `store.py`, and `migrate.py`. Node parsed the page's inline script. `git diff --check` passed. No application tests, browser/API integration, database migration, or deployment was run.
 - **Branch:** `backend-handover`; keep `backend-dev` separate for the other laptop.
+
+## 2026-12-28 Compliance Closure tab
+
+- **Files changed:** `index.html`, `AGENTS.md`, and `docs/FRONTEND_CONTEXT.md`.
+- **Visible change:** added Compliance Closure immediately after Client Inspection. The read-only register summarizes client drawing certification as ready for closure, awaiting client review, or on hold and links back to Client Inspection.
+- **API/data/workflow:** uses existing `/api/projects` fields; no new endpoint, schema, persisted sign-off, or project transition was added, so `docs/API_CONTRACT.md` was not changed.
+- **Checks:** Node parsed the page's inline script; `git diff --check` passed; the local app returned HTTP 200 and included the new tab label. No app tests, DB migration, or deployment was run.
+- **Branch:** `backend-handover`; keep `backend-dev` separate for the other laptop.

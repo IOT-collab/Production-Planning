@@ -89,7 +89,8 @@ The current primary navigation order in `boardPages` is:
 10. **Quality Inspection** — the same 12 production stages, each with Review 1/2/3, process date, inspection time, inspection in-charge and optional inspection file.
 11. **Schedule** — date-based production forecast and order schedule.
 12. **Client Inspection** — overview of drawing certification status, latest review date/time and in-charge; replaces the former Resource Pulse tab label/view.
-13. **Dispatch** — dispatch-facing workflow view.
+13. **Compliance Closure** — closeout-readiness overview derived from client drawing certification; opens the Client Inspection view to review or resolve the recorded client status.
+14. **Dispatch** — dispatch-facing workflow view.
 
 The removed Materials & POs, Activity, and Setup tabs are not in the current `boardPages` list. Some legacy functions and code paths for these concepts remain in `index.html`; treat them as legacy until explicitly reconnected. The backend still has supplier PO / receipt API functions.
 
@@ -103,6 +104,7 @@ The removed Materials & POs, Activity, and Setup tabs are not in the current `bo
 - Production: attach a required daily photo and record date, worker, supervisor, completed quantity, downtime and reason.
 - Quality: record review number, stage, process date/time and in-charge; inspection attachment is optional.
 - Drawing Certification from Client: record only the active review round, its Approved/Failed result, local process date/time, client/in-charge name and optional PDF/DWG/DXF/image file. The Client Inspection tab summarizes the saved round state and opens the certification workflow.
+- Compliance Closure: read-only closeout readiness counts and project register based on the client drawing certification state; links back to Client Inspection. It does not save a separate compliance sign-off or checklist.
 - Design distribution: project-linked or direct company entry; separate Mechanical and Assembly file copies.
 - Schedule: capacity forecast and night-shift scenario math are calculated in frontend JavaScript, with saved crew values read/written through `/api/capacity`; the former Capacity navigation key now renders the Client Inspection overview.
 
@@ -415,4 +417,13 @@ Known operational limitation: opening `index.html` directly with a `file://` URL
 - **API/data/workflow:** added multipart `POST /api/client-certifications`; `/api/projects` now returns `clientCertifications` and derived `clientCertificationState`. Added `ClientCertifications` rows and initialization for SQLite and Azure SQL. Files use the configured local/Azure Blob store. Approval at any round ends the chain; failure opens the next round; Review 3 failure puts it on hold. Only the active review is accepted, and writes use optimistic project version checks. The chain does not change the main project workflow step.
 - **Breaking changes:** no existing API route or field changed. The former Resource Pulse tab slot now renders the requested Client Inspection overview. The `/api/capacity` route remains in the backend and capacity calculations remain available to existing planner logic.
 - **Checks:** Python `py_compile` passed for `app.py`, `client_certification.py`, `workflow.py`, `store.py`, and `migrate.py`. Node parsed the page's inline script. `git diff --check` passed. No application tests, browser/API integration, database migration, or deployment was run.
+- **Git:** publish to `backend-handover`; leave the separate `backend-dev` branch untouched.
+
+### 2026-12-28 — Compliance Closure navigation and readiness overview
+
+- **Files modified:** `index.html`, `AGENTS.md`, and `docs/FRONTEND_CONTEXT.md`.
+- **Frontend:** added the Compliance Closure tab directly after Client Inspection. It shows counts and a project register for client certification approved, awaiting review, or on hold, with links back to Client Inspection.
+- **API/data/workflow:** read-only UI derived from existing `/api/projects` certification fields; no API contract, database schema, persisted closeout decision, or workflow transition was added.
+- **Breaking changes:** none.
+- **Checks:** Node parsed the page's inline script; `git diff --check` passed; the local app returned HTTP 200 and included the new tab label. No application tests, database migration, or deployment was run.
 - **Git:** publish to `backend-handover`; leave the separate `backend-dev` branch untouched.
