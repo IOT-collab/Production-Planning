@@ -97,3 +97,11 @@ This section records the documentation changes made for the initial frontend/bac
 - **API/data/workflow:** uses existing `/api/projects` fields; no new endpoint, schema, persisted sign-off, or project transition was added, so `docs/API_CONTRACT.md` was not changed.
 - **Checks:** Node parsed the page's inline script; `git diff --check` passed; the local app returned HTTP 200 and included the new tab label. No app tests, DB migration, or deployment was run.
 - **Branch:** `backend-handover`; keep `backend-dev` separate for the other laptop.
+
+## 2026-12-29 Drawing Certification / Drawing Release tab order
+
+- **Files changed:** `index.html`, `AGENTS.md`, and `docs/FRONTEND_CONTEXT.md`.
+- **Visible change:** swapped the navigation positions of Drawing Certification from Client and Drawing Release. Each name still opens its original page and associated data.
+- **Data/API/workflow:** no project data, uploads, database tables, API contract, or workflow transitions changed. Existing client certification records and design distribution copies remain in their original data stores.
+- **Checks:** Node parsed the page's inline script and confirmed both original tab routes remain after the order swap; `git diff --check` passed. No app tests or database migration was run.
+- **Branch:** `backend-handover`; keep `backend-dev` separate for the other laptop.

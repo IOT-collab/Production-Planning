@@ -83,8 +83,8 @@ The current primary navigation order in `boardPages` is:
 4. **Design** — the embedded project workflow/design view. It includes design-related fields and its client review notes/files where applicable.
 5. **BOM - Purchase Department** — project BOM register, material rows, purchaser name, process date and optional `.xlsx` / `.csv` upload.
 6. **Inventory** — the 5,450-item stock list, client-side search and 50-row pagination. Quantity can be blank if no stock quantity has been recorded.
-7. **Design Distribution** — Mechanical Design Copy and Assembly Design Copy, each with in-charge, process date and file upload; includes a direct “Add New Company Design” path.
-8. **Drawing Certification from Client** — separate client drawing review chain with Review 1/2/3, Approved/Failed outcome, process date/time, client/in-charge name and optional drawing/certification upload. Approval closes later rounds; failure opens the next round.
+7. **Drawing Certification from Client** — separate client drawing review chain with Review 1/2/3, Approved/Failed outcome, process date/time, client/in-charge name and optional drawing/certification upload. Approval closes later rounds; failure opens the next round.
+8. **Design Distribution** — Mechanical Design Copy and Assembly Design Copy, each with in-charge, process date and file upload; includes a direct “Add New Company Design” path.
 9. **Production** — daily update register for Laser Cutting, Bending Machine, Welding Work, Grinding, Surfacing, Treatment Plant, Paint Shop, Assembly, Filter, Bush, Wiring and Full Body Assembly.
 10. **Quality Inspection** — the same 12 production stages, each with Review 1/2/3, process date, inspection time, inspection in-charge and optional inspection file.
 11. **Schedule** — date-based production forecast and order schedule.
@@ -426,4 +426,13 @@ Known operational limitation: opening `index.html` directly with a `file://` URL
 - **API/data/workflow:** read-only UI derived from existing `/api/projects` certification fields; no API contract, database schema, persisted closeout decision, or workflow transition was added.
 - **Breaking changes:** none.
 - **Checks:** Node parsed the page's inline script; `git diff --check` passed; the local app returned HTTP 200 and included the new tab label. No application tests, database migration, or deployment was run.
+- **Git:** publish to `backend-handover`; leave the separate `backend-dev` branch untouched.
+
+### 2026-12-29 — Drawing Certification and Drawing Release tab order swapped
+
+- **Files modified:** `index.html`, `AGENTS.md`, and `docs/FRONTEND_CONTEXT.md`.
+- **Frontend:** moved Drawing Certification from Client into the former Drawing Release navigation position; moved Drawing Release to the following position. Each tab keeps its original route and content.
+- **Data/API/workflow:** no persisted records, project data, API routes, upload associations, or workflow behavior changed. Existing certification rows remain tied to projects; design distributions and direct company copies remain in their original registers.
+- **Breaking changes:** none.
+- **Checks:** Node parsed the page's inline script and confirmed both original tab routes remain after the order swap; `git diff --check` passed. No application tests or database migration was run.
 - **Git:** publish to `backend-handover`; leave the separate `backend-dev` branch untouched.
